@@ -30,7 +30,7 @@ TMP="$(mktemp -d)"
 
 step()  { echo; echo "==> $*"; }
 quiet() { "$@" >/dev/null 2>&1 || true; }                      # ignore "already exists"
-retry() { for i in 1 2 3 4 5 6; do "$@" >/dev/null 2>&1 && return 0; sleep 10; done; echo "FAILED: $*"; return 1; }
+retry() { for i in 1 2 3 4 5 6; do "$@" >/dev/null 2>/tmp/fc-err && return 0; echo "   waiting for Google ($i/6)..."; sleep 10; done; echo "FAILED: $*"; cat /tmp/fc-err; return 1; }
 
 echo "Project: $PROJECT   Region: $REGION"
 
@@ -71,7 +71,7 @@ for t in fuelcloud-uploads fuelcloud-sensors fuelcloud-shifts fuelcloud-alerts f
 done
 quiet gcloud pubsub subscriptions create fuelcloud-alerts-inbox --topic=fuelcloud-alerts --message-retention-duration=7d
 quiet gcloud pubsub subscriptions create fuelcloud-dead-letter-inbox --topic=fuelcloud-dead-letter --message-retention-duration=7d
-GCS_SA="$(gcloud storage service-agent --project="$PROJECT")"
+GCS_SA="$(gcloud storage service-agent --project="$PROJECT" | tr -d "[:space:]")"
 retry gcloud pubsub topics add-iam-policy-binding fuelcloud-uploads --member="serviceAccount:$GCS_SA" --role=roles/pubsub.publisher
 if ! gcloud storage buckets notifications list "gs://$BUCKET" 2>/dev/null | grep -q fuelcloud-uploads; then
   gcloud storage buckets notifications create "gs://$BUCKET" --topic=fuelcloud-uploads \
