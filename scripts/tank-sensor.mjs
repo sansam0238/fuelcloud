@@ -3,6 +3,8 @@
 //
 //   Cloud (AWS IoT Core, MQTT topic fuelcloud/<pump>/tank/<tank>):
 //       node scripts/tank-sensor.mjs --pump pump1
+//   Google Cloud (Pub/Sub topic fuelcloud-sensors → push → Cloud Run), needs gcloud logged in:
+//       node scripts/tank-sensor.mjs --gcp
 //   Offline app:
 //       node scripts/tank-sensor.mjs --local http://localhost:3000
 //   Options: --every 5 (seconds)   --water (water appears in T2 after ~30 s: contamination alert)
@@ -14,7 +16,13 @@ const pump = args.pump || "pump1";
 const tanks = [{ id: "T1", product: "MS", capacity: 15000, litres: 9000 }, { id: "T2", product: "HSD", capacity: 20000, litres: 7600 }];
 
 let send;
-if (args.local) {
+if (args.gcp) {
+  const { execFile } = await import("node:child_process");
+  console.log("Publishing to Google Cloud Pub/Sub topic fuelcloud-sensors");
+  send = (tank, msg) => new Promise((ok, fail) => execFile("gcloud", ["pubsub", "topics", "publish", "fuelcloud-sensors",
+    "--message", JSON.stringify({ ...msg, pumpId: pump, tankId: tank.id }), "--attribute", `pumpId=${pump},tankId=${tank.id}`],
+    (err, out, errOut) => (err ? fail(new Error(errOut || err.message)) : ok())));
+} else if (args.local) {
   const base = String(args.local).replace(/\/$/, "");
   send = (tank, msg) => fetch(base + "/local-iot", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...msg, pumpId: pump, tankId: tank.id }) }).then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); });
 } else {

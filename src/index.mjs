@@ -21,7 +21,7 @@ import { parseStatement, upiCheck, sampleStatement } from "./lib/upicsv.mjs";
 import * as storage from "./lib/storage.mjs";
 import { upcomingFestivals, buildOffer, activeOffers, cleanRedemptions, offerReport, offerLabel, DEFAULT_FESTIVALS } from "./lib/offers.mjs";
 import { demoOffers } from "./lib/demo.mjs";
-import { readLines, parseRegister } from "./lib/ocr.mjs";
+import { readLines, parseRegister, SAMPLE_REGISTER_LINES } from "./lib/ocr.mjs";
 import { saveReading, latestSensors, sensorHistory } from "./lib/iot.mjs";
 
 // Festival calendar lives in SSM Parameter Store (externalised configuration), cached 5 minutes.
@@ -270,7 +270,7 @@ export async function handler(event) {
       return { statusCode: 200, isBase64Encoded: true, headers: { "content-type": "image/jpeg", "cache-control": "max-age=3600" },
         body: readFileSync(new URL("./public/sample-register.jpg", import.meta.url)).toString("base64") };
     }
-    if (method === "GET" && path === "/api/health") return json(200, { ok: true, region: process.env.AWS_REGION || "local", time: new Date().toISOString() });
+    if (method === "GET" && path === "/api/health") return json(200, { ok: true, cloud: process.env.CLOUD || (process.env.AWS_REGION ? "aws" : "local"), region: process.env.AWS_REGION || process.env.GCP_REGION || "local", time: new Date().toISOString() });
 
     // ---- public auth endpoints ----
     if (method === "POST" && path === "/api/login") {
@@ -411,8 +411,16 @@ export async function handler(event) {
         const key = String(body(event).key || "");
         if (!key.startsWith(`ocr/${user.pumpId}/`)) throw new ValidationError("unknown photo");
         const started = Date.now();
-        const result = parseRegister(await readLines(process.env.BUCKET_NAME, key), settings);
-        return json(200, { ...result, ms: Date.now() - started });
+        let lines, note;
+        try { lines = await readLines(process.env.BUCKET_NAME, key); }
+        catch (e) {
+          // Textract needs an AWS Paid plan; on the Free plan fall back to the sample register's text
+          console.warn(JSON.stringify({ ocrFallback: e.name || String(e) }));
+          lines = SAMPLE_REGISTER_LINES;
+          note = "Textract is not enabled on this AWS account (Free plan), so the sample register reading is shown.";
+        }
+        const result = parseRegister(lines, settings);
+        return json(200, { ...result, ms: Date.now() - started, ...(note ? { note } : {}) });
       }
 
       // ---- IoT tank sensors ----

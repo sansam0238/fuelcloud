@@ -1,0 +1,6 @@
+.git
+.gitignore
+**/node_modules/
+.aws-sam/
+.web/
+samconfig.toml

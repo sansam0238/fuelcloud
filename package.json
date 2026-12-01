@@ -3,11 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test/app.test.mjs",
+    "test": "node --test test/app.test.mjs test/gcp.test.mjs",
     "local": "node local/server.mjs",
     "deploy": "./scripts/deploy.sh",
     "users": "./scripts/create-users.sh",
     "loadtest": "node scripts/loadtest.mjs",
-    "sensor": "node scripts/tank-sensor.mjs"
+    "sensor": "node scripts/tank-sensor.mjs",
+    "deploy:gcp": "./scripts/deploy-gcp.sh"
   }
 }

@@ -1,0 +1,12 @@
+{
+  "name": "fuelcloud-gcp",
+  "private": true,
+  "type": "module",
+  "description": "Google Cloud adapters for FuelCloud (Cloud Run + Firestore + Cloud Storage + Pub/Sub + Vision + Secret Manager)",
+  "dependencies": {
+    "@google-cloud/firestore": "^7.11.0",
+    "@google-cloud/pubsub": "^4.10.0",
+    "@google-cloud/storage": "^7.15.0",
+    "@google-cloud/vision": "^4.3.0"
+  }
+}

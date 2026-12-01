@@ -164,6 +164,45 @@ All services used have free allowances that cover one pump (Lambda, DynamoDB 5�
 | "Wrong username or password" | Re-run `./scripts/create-users.sh`. |
 | No emails | Confirm the SNS subscription email (check spam). |
 
+## C. Put it online on Google Cloud (multi-cloud)
+
+The same app also runs on Google Cloud. The business code in `src/` is cloud-neutral; `gcp/adapters.mjs`
+plugs in Google services in place of the AWS ones, and `scripts/deploy-gcp.sh` creates everything.
+
+| Job | AWS version | Google Cloud version |
+|---|---|---|
+| Run the app (serverless, scale to zero) | Lambda + Function URL | Cloud Run (container) |
+| Build & image registry | SAM build | Cloud Build + Artifact Registry |
+| Database (NoSQL, one partition per pump) | DynamoDB (+ TTL, PITR) | Firestore (+ TTL policy, weekly backups) |
+| File storage, signed URLs, lifecycle | S3 | Cloud Storage |
+| Upload → import pipeline | S3 event → SQS → Lambda (+ DLQ) | Storage notification → Pub/Sub push → Cloud Run (+ dead-letter topic) |
+| Instant cash-short alert | DynamoDB Streams → Lambda | Pub/Sub topic `fuelcloud-shifts` → Cloud Run |
+| Owner alerts | SNS email | Pub/Sub topic `fuelcloud-alerts` |
+| Nightly summary / monthly report | EventBridge Scheduler (+ Step Functions) | Cloud Scheduler |
+| Register photo OCR | Textract | Cloud Vision |
+| IoT tank gauge | IoT Core (MQTT) | Pub/Sub topic `fuelcloud-sensors` |
+| Login, roles | Cognito user pool + groups | Signed tokens, users and key in Secret Manager |
+| Permissions | IAM roles | Least-privilege service account |
+| Monitoring | CloudWatch + X-Ray | Cloud Logging + Monitoring uptime check |
+
+**Steps (Mac):**
+1. Create a project at https://console.cloud.google.com and turn on billing for it (free credits / free tier cover this demo).
+2. In the terminal:
+   ```bash
+   brew install --cask google-cloud-sdk
+   gcloud auth login
+   gcloud config set project YOUR_PROJECT_ID
+   cd src && npm install && cd ..
+   cd gcp && npm install && cd ..
+   chmod +x scripts/*.sh
+   ./scripts/deploy-gcp.sh
+   ```
+   It asks for the `owner` and `staff1` passwords, then prints the live link (about 10 minutes the first time).
+3. After a code change: `./scripts/deploy-gcp.sh` again.
+4. See owner alerts: `gcloud pubsub subscriptions pull fuelcloud-alerts-inbox --auto-ack --limit=10`
+5. Tank sensor: `node scripts/tank-sensor.mjs --gcp --every 10`
+6. Delete everything afterwards: delete the project in the console (IAM & Admin → Settings → Shut down).
+
 ## Project structure
 
 ```

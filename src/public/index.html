@@ -945,7 +945,7 @@
       }
       for (const k of ["cash", "upi", "card", "credit"]) set(f.elements[k], r.payments[k]);
       if (r.attendant) set(f.elements.attendant, r.attendant);
-      showMsg(slot, `Filled ${r.readings.length} nozzle(s)${Object.keys(r.payments).length ? " and " + Object.keys(r.payments).length + " payment totals" : ""} from the photo (lowest confidence ${r.minConfidence}%). Check the yellow boxes, then Save.`, true);
+      showMsg(slot, `Filled ${r.readings.length} nozzle(s)${Object.keys(r.payments).length ? " and " + Object.keys(r.payments).length + " payment totals" : ""} from the photo (lowest confidence ${r.minConfidence}%). Check the yellow boxes, then Save.${r.note ? " (" + r.note + ")" : ""}`, true);
     } catch (err) { showMsg(slot, err.message, false); }
     finally { e.target.value = ""; }
   });
