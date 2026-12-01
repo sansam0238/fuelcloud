@@ -1,0 +1,33 @@
+# Continuous deployment: test → build → deploy → publish website, on every push to main
+# (or by hand from the Actions tab). Needs repository secrets AWS_ACCESS_KEY_ID,
+# AWS_SECRET_ACCESS_KEY and ALERT_EMAIL (Settings → Secrets → Actions).
+name: deploy
+on:
+  workflow_dispatch:          # add  push: { branches: [main] }  once the secrets are set
+concurrency: deploy
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env: { AWS_REGION: ap-south-1, STACK: fuelcloud }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --prefix src && npm test
+      - uses: aws-actions/setup-sam@v2
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ap-south-1
+      - run: sam build
+      - run: >
+          sam deploy --stack-name $STACK --region $AWS_REGION --capabilities CAPABILITY_IAM
+          --resolve-s3 --no-confirm-changeset --no-fail-on-empty-changeset
+          --parameter-overrides Stage=prod AlertEmail=${{ secrets.ALERT_EMAIL }}
+      - name: Publish website
+        run: |
+          out() { aws cloudformation describe-stacks --stack-name $STACK --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
+          mkdir -p .web/lib && cp src/public/index.html .web/ && cp src/lib/dipchart.mjs .web/lib/dipchart.js && cp src/public/sample-register.jpg .web/
+          aws s3 sync .web "s3://$(out BucketName)/web/" --delete
+          aws cloudfront create-invalidation --distribution-id "$(out DistributionId)" --paths "/*"

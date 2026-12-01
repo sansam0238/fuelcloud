@@ -1,0 +1,693 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  FuelCloud - cloud platform for petrol pump operations (serverless, event-driven, multi-tenant).
+  CloudFront CDN + S3 static site | Lambda API (Function URL) | Cognito auth | DynamoDB (+Streams, TTL, auto scaling)
+  | S3 uploads -> SQS (+DLQ) -> import Lambda | Step Functions workflow | EventBridge Scheduler jobs | SNS alerts
+  | SSM Parameter Store config | backups & PITR (DR) | Textract OCR (cloud AI) | IoT Core tank sensors (MQTT)
+  | optional EC2 VM for IaaS comparison | X-Ray, CloudWatch | Budgets.
+
+Parameters:
+  Stage:
+    Type: String
+    AllowedValues: [dev, prod]
+    Default: dev
+    Description: Environment name (deploy the same template twice for dev and prod)
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: Owner email for alerts, nightly summary, monthly report and the AWS budget alert
+  DeployVM:
+    Type: String
+    AllowedValues: ["false", "true"]
+    Default: "false"
+    Description: Also run the app on an EC2 virtual machine (IaaS) to compare with Lambda. Turn off after the demo.
+  MonthlyBudgetUSD:
+    Type: Number
+    Default: 2
+    Description: Email when the monthly AWS bill crosses this amount (USD)
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+  WithVM: !Equals [!Ref DeployVM, "true"]
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Architectures: [arm64]
+    MemorySize: 512
+    Timeout: 60
+    Tracing: Active                       # AWS X-Ray distributed tracing
+    CodeUri: src/
+    Environment:
+      Variables:
+        STAGE: !Ref Stage
+        TABLE_NAME: !Ref DataTable
+        USER_POOL_ID: !Ref UserPool
+        CLIENT_ID: !Ref UserPoolClient
+        TOPIC_ARN: !Ref AlertTopic
+        BUCKET_NAME: !Ref FilesBucket
+        FESTIVALS_PARAM: !Ref FestivalsParam
+    Tags:
+      Project: FuelCloud
+      Stage: !Ref Stage
+
+Resources:
+  # =====================================================================================
+  # DATA: DynamoDB single table, one partition per pump (multi-tenancy)
+  # =====================================================================================
+  DataTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PROVISIONED            # provisioned (not on-demand) stays in the always-free tier
+      ProvisionedThroughput: { ReadCapacityUnits: 5, WriteCapacityUnits: 5 }
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      StreamSpecification: { StreamViewType: NEW_IMAGE }          # change data capture -> StreamAlertsFunction
+      TimeToLiveSpecification: { AttributeName: ttl, Enabled: true } # import logs expire automatically
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }  # DR: restore to any second of the last 35 days
+      SSESpecification: { SSEEnabled: false }                      # AWS-owned key: encrypted at rest, free
+      Tags: [{ Key: Project, Value: FuelCloud }, { Key: Stage, Value: !Ref Stage }]
+
+  # Elasticity for the database: capacity follows load between 5 and 10 units (inside free tier)
+  TableReadScaling:
+    Type: AWS::ApplicationAutoScaling::ScalableTarget
+    Properties:
+      ServiceNamespace: dynamodb
+      ResourceId: !Sub "table/${DataTable}"
+      ScalableDimension: dynamodb:table:ReadCapacityUnits
+      MinCapacity: 5
+      MaxCapacity: 10
+  TableReadPolicy:
+    Type: AWS::ApplicationAutoScaling::ScalingPolicy
+    Properties:
+      PolicyName: read-target-70
+      PolicyType: TargetTrackingScaling
+      ScalingTargetId: !Ref TableReadScaling
+      TargetTrackingScalingPolicyConfiguration:
+        TargetValue: 70
+        PredefinedMetricSpecification: { PredefinedMetricType: DynamoDBReadCapacityUtilization }
+  TableWriteScaling:
+    Type: AWS::ApplicationAutoScaling::ScalableTarget
+    Properties:
+      ServiceNamespace: dynamodb
+      ResourceId: !Sub "table/${DataTable}"
+      ScalableDimension: dynamodb:table:WriteCapacityUnits
+      MinCapacity: 5
+      MaxCapacity: 10
+  TableWritePolicy:
+    Type: AWS::ApplicationAutoScaling::ScalingPolicy
+    Properties:
+      PolicyName: write-target-70
+      PolicyType: TargetTrackingScaling
+      ScalingTargetId: !Ref TableWriteScaling
+      TargetTrackingScalingPolicyConfiguration:
+        TargetValue: 70
+        PredefinedMetricSpecification: { PredefinedMetricType: DynamoDBWriteCapacityUtilization }
+
+  # =====================================================================================
+  # STORAGE: one private S3 bucket
+  #   web/      static website (served only through CloudFront)
+  #   uploads/  UPI statements uploaded with presigned URLs (deleted after 90 days)
+  #   reports/  monthly CSV reports (deleted after 365 days)
+  # =====================================================================================
+  FilesBucket:
+    Type: AWS::S3::Bucket
+    DependsOn: ImportQueuePolicy
+    Properties:
+      BucketName: !Sub "${AWS::StackName}-${AWS::AccountId}-files"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      OwnershipControls:
+        Rules: [{ ObjectOwnership: BucketOwnerEnforced }]
+      VersioningConfiguration: { Status: Enabled }   # DR: overwritten/deleted files can be recovered
+      LifecycleConfiguration:
+        Rules:
+          - { Id: expire-uploads, Status: Enabled, Prefix: uploads/, ExpirationInDays: 90 }
+          - { Id: expire-reports, Status: Enabled, Prefix: reports/, ExpirationInDays: 365 }
+          - { Id: expire-backups, Status: Enabled, Prefix: backups/, ExpirationInDays: 35 }
+          - { Id: expire-register-photos, Status: Enabled, Prefix: ocr/, ExpirationInDays: 7 }
+          - Id: old-versions
+            Status: Enabled
+            NoncurrentVersionExpiration: { NoncurrentDays: 30 }
+      CorsConfiguration:                  # lets the browser PUT directly to a presigned URL
+        CorsRules:
+          - AllowedMethods: [PUT]
+            AllowedOrigins: ["*"]
+            AllowedHeaders: ["*"]
+            MaxAge: 3000
+      NotificationConfiguration:          # event-driven: a new upload becomes an SQS message
+        QueueConfigurations:
+          - Event: s3:ObjectCreated:*
+            Queue: !GetAtt ImportQueue.Arn
+            Filter:
+              S3Key:
+                Rules:
+                  - { Name: prefix, Value: uploads/ }
+                  - { Name: suffix, Value: .csv }
+
+  FilesBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref FilesBucket
+      PolicyDocument:
+        Statement:
+          - Sid: CloudFrontReadsWebsiteOnly
+            Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:GetObject
+            Resource: !Sub "arn:${AWS::Partition}:s3:::${FilesBucket}/web/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${WebDistribution}"
+          - Sid: HttpsOnly
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource:
+              - !Sub "arn:${AWS::Partition}:s3:::${FilesBucket}"
+              - !Sub "arn:${AWS::Partition}:s3:::${FilesBucket}/*"
+            Condition:
+              Bool: { aws:SecureTransport: "false" }
+
+  # =====================================================================================
+  # QUEUE: decouples uploads from processing; failed files go to a dead-letter queue
+  # =====================================================================================
+  ImportDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600     # 14 days to inspect failed imports
+      SqsManagedSseEnabled: true
+
+  ImportQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 360              # 6 × function timeout
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt ImportDLQ.Arn
+        maxReceiveCount: 3                # 3 attempts, then the DLQ
+
+  ImportQueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref ImportQueue]
+      PolicyDocument:
+        Statement:
+          - Effect: Allow
+            Principal: { Service: s3.amazonaws.com }
+            Action: sqs:SendMessage
+            Resource: !GetAtt ImportQueue.Arn
+            Condition:
+              ArnLike: { aws:SourceArn: !Sub "arn:${AWS::Partition}:s3:::${AWS::StackName}-${AWS::AccountId}-files" }
+              StringEquals: { aws:SourceAccount: !Ref AWS::AccountId }
+
+  # =====================================================================================
+  # AUTH: Cognito user pool, owner/staff groups, invite-only
+  # =====================================================================================
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub "${AWS::StackName}-users"
+      AdminCreateUserConfig: { AllowAdminCreateUserOnly: true }
+      Policies:
+        PasswordPolicy: { MinimumLength: 8, RequireNumbers: true, RequireLowercase: true, RequireUppercase: false, RequireSymbols: false }
+      Schema:
+        - Name: pumpId
+          AttributeDataType: String
+          Mutable: true
+          StringAttributeConstraints: { MinLength: "1", MaxLength: "40" }
+      AccountRecoverySetting:
+        RecoveryMechanisms: [{ Name: admin_only, Priority: 1 }]
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientName: web
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED
+      IdTokenValidity: 60
+      AccessTokenValidity: 60
+      RefreshTokenValidity: 30
+      TokenValidityUnits: { IdToken: minutes, AccessToken: minutes, RefreshToken: days }
+
+  OwnerGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties: { UserPoolId: !Ref UserPool, GroupName: owner, Description: Pump owner - full access }
+  StaffGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties: { UserPoolId: !Ref UserPool, GroupName: staff, Description: Pump staff - data entry only }
+
+  # =====================================================================================
+  # COMPUTE: Lambda functions (least-privilege role each)
+  # =====================================================================================
+  AppFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: index.handler
+      Description: HTTP API (CloudFront /api/*)
+      Policies:
+        - Statement:
+            - Effect: Allow                      # Amazon Textract reads register photos from our bucket
+              Action: textract:DetectDocumentText
+              Resource: "*"
+        - SSMParameterReadPolicy: { ParameterName: !Sub "${AWS::StackName}/festivals" }
+        - DynamoDBCrudPolicy: { TableName: !Ref DataTable }
+        - S3CrudPolicy: { BucketName: !Ref FilesBucket }
+        - SNSPublishMessagePolicy: { TopicName: !GetAtt AlertTopic.TopicName }
+      FunctionUrlConfig:
+        AuthType: NONE                    # every /api call is checked against Cognito in code
+
+  AppFunctionUrlInvoke:                   # newer accounts also need InvokeFunction for public function URLs
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref AppFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  # =====================================================================================
+  # IoT: tank gauges publish MQTT to AWS IoT Core; a topic rule invokes SensorFunction
+  # =====================================================================================
+  SensorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: index.sensorIngest
+      Description: Stores tank sensor readings; alerts on low stock or water in tank
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref DataTable }
+        - SNSPublishMessagePolicy: { TopicName: !GetAtt AlertTopic.TopicName }
+      Events:
+        TankGauge:
+          Type: IoTRule
+          Properties:
+            AwsIotSqlVersion: "2016-03-23"
+            Sql: "SELECT *, topic(2) AS pumpId, topic(4) AS tankId FROM 'fuelcloud/+/tank/+'"
+
+  TankGaugeThing:                         # device registry entry for pump1's gauge
+    Type: AWS::IoT::Thing
+    Properties:
+      ThingName: !Sub "${AWS::StackName}-pump1-tank-gauge"
+
+  TankGaugePolicy:                        # attach to the gauge's X.509 certificate: it may only publish its own pump's topics
+    Type: AWS::IoT::Policy
+    Properties:
+      PolicyName: !Sub "${AWS::StackName}-tank-gauge"
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: iot:Connect
+            Resource: !Sub "arn:${AWS::Partition}:iot:${AWS::Region}:${AWS::AccountId}:client/${!iot:Connection.Thing.ThingName}"
+          - Effect: Allow
+            Action: iot:Publish
+            Resource: !Sub "arn:${AWS::Partition}:iot:${AWS::Region}:${AWS::AccountId}:topic/fuelcloud/pump1/tank/*"
+
+  SensorLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: !Sub "/aws/lambda/${SensorFunction}", RetentionInDays: 14 }
+
+  ImportFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: index.importFromQueue
+      Description: Parses uploaded UPI statements (S3 -> SQS -> here -> DynamoDB)
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref DataTable }
+        - S3ReadPolicy: { BucketName: !Ref FilesBucket }
+        - SNSPublishMessagePolicy: { TopicName: !GetAtt AlertTopic.TopicName }
+      Events:
+        Uploads:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt ImportQueue.Arn
+            BatchSize: 1
+
+  StreamAlertsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: index.streamAlerts
+      Description: Instant SNS alert when a saved shift is short (DynamoDB Streams)
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref DataTable }
+        - DynamoDBWritePolicy: { TableName: !Ref DataTable }
+        - SNSPublishMessagePolicy: { TopicName: !GetAtt AlertTopic.TopicName }
+      Events:
+        ShiftSaved:
+          Type: DynamoDB
+          Properties:
+            Stream: !GetAtt DataTable.StreamArn
+            StartingPosition: LATEST
+            BatchSize: 10
+            MaximumRetryAttempts: 2
+            BisectBatchOnFunctionError: true
+            FilterCriteria:               # Lambda event filtering: only new SHIFT items invoke it
+              Filters:
+                - Pattern: '{"eventName":["INSERT"],"dynamodb":{"NewImage":{"kind":{"S":["SHIFT"]}}}}'
+
+  DailySummaryFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: index.dailySummary
+      Description: Nightly summary per pump -> SNS
+      Policies:
+        - SSMParameterReadPolicy: { ParameterName: !Sub "${AWS::StackName}/festivals" }
+        - DynamoDBReadPolicy: { TableName: !Ref DataTable }
+        - DynamoDBWritePolicy: { TableName: !Ref DataTable }
+        - SNSPublishMessagePolicy: { TopicName: !GetAtt AlertTopic.TopicName }
+      Events:
+        Nightly:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: cron(0 21 * * ? *)
+            ScheduleExpressionTimezone: Asia/Kolkata
+
+  ReportTaskFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: index.reportTask
+      Description: Step Functions task - lists pumps / builds one pump's monthly report into S3
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref DataTable }
+        - DynamoDBWritePolicy: { TableName: !Ref DataTable }
+        - S3CrudPolicy: { BucketName: !Ref FilesBucket }
+
+  # Workflow orchestration: ListPumps -> for each pump (in parallel): BuildReport -> SNS email, with retries
+  MonthlyReportWorkflow:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Name: !Sub "${AWS::StackName}-monthly-report"
+      Tracing: { Enabled: true }
+      DefinitionSubstitutions:
+        ReportTaskArn: !GetAtt ReportTaskFunction.Arn
+        TopicArn: !Ref AlertTopic
+      Policies:
+        - LambdaInvokePolicy: { FunctionName: !Ref ReportTaskFunction }
+        - SNSPublishMessagePolicy: { TopicName: !GetAtt AlertTopic.TopicName }
+      Events:
+        Monthly:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: cron(0 8 1 * ? *)
+            ScheduleExpressionTimezone: Asia/Kolkata
+      Definition:
+        Comment: Monthly P&L + forecast report for every pump
+        StartAt: ListPumps
+        States:
+          ListPumps:
+            Type: Task
+            Resource: arn:aws:states:::lambda:invoke
+            Parameters: { FunctionName: "${ReportTaskArn}", Payload: { action: list } }
+            ResultSelector: { "pumps.$": "$.Payload.pumps" }
+            Retry: [{ ErrorEquals: ["States.TaskFailed"], IntervalSeconds: 5, MaxAttempts: 2, BackoffRate: 2 }]
+            Next: EachPump
+          EachPump:
+            Type: Map
+            ItemsPath: $.pumps
+            MaxConcurrency: 5
+            ItemSelector: { "pumpId.$": "$$.Map.Item.Value" }
+            ItemProcessor:
+              ProcessorConfig: { Mode: INLINE }
+              StartAt: BuildReport
+              States:
+                BuildReport:
+                  Type: Task
+                  Resource: arn:aws:states:::lambda:invoke
+                  Parameters: { FunctionName: "${ReportTaskArn}", "Payload.$": "$" }
+                  ResultSelector: { "subject.$": "$.Payload.subject", "message.$": "$.Payload.message", "key.$": "$.Payload.key" }
+                  Retry: [{ ErrorEquals: ["States.TaskFailed"], IntervalSeconds: 10, MaxAttempts: 3, BackoffRate: 2 }]
+                  Catch: [{ ErrorEquals: ["States.ALL"], ResultPath: $.error, Next: ReportFailed }]
+                  Next: EmailOwner
+                EmailOwner:
+                  Type: Task
+                  Resource: arn:aws:states:::sns:publish
+                  Parameters: { TopicArn: "${TopicArn}", "Subject.$": "$.subject", "Message.$": "$.message" }
+                  End: true
+                ReportFailed:
+                  Type: Pass
+                  Result: { status: failed }
+                  End: true
+            End: true
+
+  # Disaster recovery: weekly full export of the table to S3 (on top of point-in-time recovery)
+  WeeklyBackupFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: index.weeklyBackup
+      Description: Exports the DynamoDB table to S3 backups/ every Sunday
+      Environment:
+        Variables:
+          TABLE_ARN: !GetAtt DataTable.Arn
+      Policies:
+        - S3CrudPolicy: { BucketName: !Ref FilesBucket }
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:ExportTableToPointInTime, dynamodb:DescribeExport]
+              Resource: [!GetAtt DataTable.Arn, !Sub "${DataTable.Arn}/export/*"]
+      Events:
+        Weekly:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: cron(0 2 ? * SUN *)
+            ScheduleExpressionTimezone: Asia/Kolkata
+
+  # Externalised configuration: festival calendar can be edited in the console without a redeploy
+  FestivalsParam:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub "/${AWS::StackName}/festivals"
+      Type: String
+      Description: Festival calendar used for offer reminders (JSON)
+      Value: '[{"date":"2026-12-25","name":"Christmas"},{"date":"2027-01-01","name":"New Year"},{"date":"2027-01-13","name":"Lohri"},{"date":"2027-01-15","name":"Makar Sankranti / Pongal"},{"date":"2027-01-26","name":"Republic Day"},{"date":"2027-03-10","name":"Eid al-Fitr","approx":true},{"date":"2027-03-22","name":"Holi","approx":true},{"date":"2027-06-01","name":"Monsoon season starts","approx":true},{"date":"2027-08-15","name":"Independence Day"},{"date":"2027-08-17","name":"Raksha Bandhan","approx":true},{"date":"2027-09-04","name":"Ganesh Chaturthi","approx":true},{"date":"2027-09-12","name":"Onam","approx":true},{"date":"2027-09-30","name":"Navratri begins","approx":true},{"date":"2027-10-09","name":"Dussehra","approx":true},{"date":"2027-10-26","name":"Diwali","approx":true},{"date":"2027-11-14","name":"Guru Nanak Jayanti","approx":true},{"date":"2027-12-25","name":"Christmas"}]'
+
+  # =====================================================================================
+  # OPTIONAL IaaS COMPARISON: the same Docker container on an EC2 virtual machine
+  # (no SSH keys: admin access through SSM Session Manager; IMDSv2 enforced)
+  # =====================================================================================
+  VmSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Condition: WithVM
+    Properties:
+      GroupDescription: FuelCloud VM - HTTP only
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0 }
+
+  VmRole:
+    Type: AWS::IAM::Role
+    Condition: WithVM
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement: [{ Effect: Allow, Principal: { Service: ec2.amazonaws.com }, Action: sts:AssumeRole }]
+      ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"]
+      Policies:
+        - PolicyName: read-app-bundle
+          PolicyDocument:
+            Statement: [{ Effect: Allow, Action: s3:GetObject, Resource: !Sub "arn:${AWS::Partition}:s3:::${FilesBucket}/vm/*" }]
+
+  VmProfile:
+    Type: AWS::IAM::InstanceProfile
+    Condition: WithVM
+    Properties: { Roles: [!Ref VmRole] }
+
+  VmInstance:
+    Type: AWS::EC2::Instance
+    Condition: WithVM
+    Properties:
+      ImageId: "{{resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64}}"
+      InstanceType: t3.micro
+      IamInstanceProfile: !Ref VmProfile
+      SecurityGroupIds: [!GetAtt VmSecurityGroup.GroupId]
+      MetadataOptions: { HttpTokens: required }
+      Tags: [{ Key: Name, Value: !Sub "${AWS::StackName}-vm" }, { Key: Project, Value: FuelCloud }]
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          dnf install -y docker
+          systemctl enable --now docker
+          until aws s3 cp s3://${FilesBucket}/vm/app.tgz /opt/app.tgz; do sleep 20; done
+          mkdir -p /opt/app && tar -xzf /opt/app.tgz -C /opt/app
+          cd /opt/app && docker build -t fuelcloud . && docker run -d --restart always -p 80:3000 --name fuelcloud fuelcloud
+
+  AppLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: !Sub "/aws/lambda/${AppFunction}", RetentionInDays: 14 }
+  ImportLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: !Sub "/aws/lambda/${ImportFunction}", RetentionInDays: 14 }
+  StreamLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: !Sub "/aws/lambda/${StreamAlertsFunction}", RetentionInDays: 14 }
+  DailyLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: !Sub "/aws/lambda/${DailySummaryFunction}", RetentionInDays: 14 }
+  ReportTaskLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: !Sub "/aws/lambda/${ReportTaskFunction}", RetentionInDays: 14 }
+  BackupLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: !Sub "/aws/lambda/${WeeklyBackupFunction}", RetentionInDays: 14 }
+
+  # =====================================================================================
+  # DELIVERY: CloudFront CDN — one HTTPS domain for the website (S3) and the API (Lambda)
+  # =====================================================================================
+  WebOAC:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "${AWS::StackName}-web-oac"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  WebDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub "FuelCloud ${Stage}"
+        HttpVersion: http2and3
+        PriceClass: PriceClass_200        # includes edge locations in India
+        DefaultRootObject: index.html
+        Origins:
+          - Id: web
+            DomainName: !GetAtt FilesBucket.RegionalDomainName
+            OriginPath: /web
+            S3OriginConfig: { OriginAccessIdentity: "" }
+            OriginAccessControlId: !GetAtt WebOAC.Id
+          - Id: api
+            DomainName: !Select [2, !Split ["/", !GetAtt AppFunctionUrl.FunctionUrl]]
+            CustomOriginConfig: { OriginProtocolPolicy: https-only, OriginSSLProtocols: [TLSv1.2] }
+        DefaultCacheBehavior:             # static files: cached at the edge
+          TargetOriginId: web
+          ViewerProtocolPolicy: redirect-to-https
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6            # Managed-CachingOptimized
+          ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03  # Managed-SecurityHeadersPolicy
+        CacheBehaviors:
+          - PathPattern: /api/*           # API: never cached, all headers (incl. Authorization) forwarded
+            TargetOriginId: api
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad          # Managed-CachingDisabled
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac  # Managed-AllViewerExceptHostHeader
+            Compress: true
+
+  # =====================================================================================
+  # MESSAGING & OBSERVABILITY
+  # =====================================================================================
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties: { DisplayName: FuelCloud }
+
+  OwnerEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties: { TopicArn: !Ref AlertTopic, Protocol: email, Endpoint: !Ref AlertEmail }
+
+  ApiErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: FuelCloud API returned errors
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{ Name: FunctionName, Value: !Ref AppFunction }]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  ImportDLQAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: A UPI statement failed 3 times and is in the dead-letter queue
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions: [{ Name: QueueName, Value: !GetAtt ImportDLQ.QueueName }]
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  OpsDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub "${AWS::StackName}-ops"
+      DashboardBody: !Sub |
+        {"widgets":[
+          {"type":"metric","x":0,"y":0,"width":12,"height":6,"properties":{"title":"API requests & errors","region":"${AWS::Region}","stat":"Sum","period":300,
+            "metrics":[["AWS/Lambda","Invocations","FunctionName","${AppFunction}"],[".","Errors",".","."],[".","Throttles",".","."]]}},
+          {"type":"metric","x":12,"y":0,"width":12,"height":6,"properties":{"title":"API latency (ms) & concurrency","region":"${AWS::Region}","period":300,
+            "metrics":[["AWS/Lambda","Duration","FunctionName","${AppFunction}",{"stat":"p95"}],["AWS/Lambda","ConcurrentExecutions","FunctionName","${AppFunction}",{"stat":"Maximum","yAxis":"right"}]]}},
+          {"type":"metric","x":0,"y":6,"width":12,"height":6,"properties":{"title":"DynamoDB capacity (auto scaling)","region":"${AWS::Region}","period":300,"stat":"Sum",
+            "metrics":[["AWS/DynamoDB","ConsumedReadCapacityUnits","TableName","${DataTable}"],[".","ConsumedWriteCapacityUnits",".","."],[".","ProvisionedReadCapacityUnits",".",".",{"stat":"Average"}],[".","ProvisionedWriteCapacityUnits",".",".",{"stat":"Average"}]]}},
+          {"type":"metric","x":12,"y":6,"width":12,"height":6,"properties":{"title":"Statement import pipeline","region":"${AWS::Region}","period":300,"stat":"Sum",
+            "metrics":[["AWS/SQS","NumberOfMessagesReceived","QueueName","${ImportQueue.QueueName}"],["AWS/SQS","ApproximateNumberOfMessagesVisible","QueueName","${ImportDLQ.QueueName}",{"stat":"Maximum"}],["AWS/Lambda","Errors","FunctionName","${ImportFunction}"]]}}
+        ]}
+
+  CostBudget:
+    Type: AWS::Budgets::Budget
+    Condition: HasAlertEmail
+    Properties:
+      Budget:
+        BudgetName: !Sub "${AWS::StackName}-monthly"
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref MonthlyBudgetUSD, Unit: USD }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 50, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+        - Notification: { NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+
+Outputs:
+  WebsiteUrl:
+    Description: Open this on any phone or laptop
+    Value: !Sub "https://${WebDistribution.DomainName}"
+  ApiUrl:
+    Description: Direct Lambda Function URL (CloudFront uses this behind /api/*)
+    Value: !GetAtt AppFunctionUrl.FunctionUrl
+  DistributionId:
+    Value: !Ref WebDistribution
+  BucketName:
+    Value: !Ref FilesBucket
+  UserPoolId:
+    Description: Needed to create owner/staff logins
+    Value: !Ref UserPool
+  TableName:
+    Value: !Ref DataTable
+  DashboardUrl:
+    Value: !Sub "https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards:name=${AWS::StackName}-ops"
+  DailySummaryFunctionName:
+    Value: !Ref DailySummaryFunction
+  MonthlyReportWorkflowArn:
+    Description: Start it by hand with  aws stepfunctions start-execution --state-machine-arn <this>
+    Value: !Ref MonthlyReportWorkflow
+  IotTopic:
+    Description: Tank gauges publish here (MQTT); try it in the IoT console's MQTT test client
+    Value: fuelcloud/pump1/tank/T1
+  WeeklyBackupFunctionName:
+    Value: !Ref WeeklyBackupFunction
+  FestivalsParameter:
+    Value: !Ref FestivalsParam
+  VmUrl:
+    Condition: WithVM
+    Description: Same app on an EC2 VM (IaaS comparison, offline mode)
+    Value: !Sub "http://${VmInstance.PublicDnsName}"

@@ -1,0 +1,1035 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f3d3e">
+<title>FuelCloud</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f3d3e'/%3E%3Cpath d='M16 6c-4 6-7 9.5-7 13a7 7 0 0 0 14 0c0-3.5-3-7-7-13z' fill='%23e8772e'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f4f3ef; --card: #ffffff; --ink: #1d2321; --muted: #66706c; --line: #e2e0d9; --soft: #f8f7f3;
+    --brand: #0f3d3e; --brand-2: #e8772e; --ok: #2f7d4f; --ok-bg: #e5f2ea;
+    --bad: #b3261e; --bad-bg: #fbe7e5; --warn: #9a6400; --warn-bg: #fdf1d8; --info: #2c4f8a; --info-bg: #e8eef8;
+    --ms: #e8772e; --hsd: #0f6e6f; --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: var(--brand); color: #fff; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  header h1 { font-size: 18px; margin: 0; letter-spacing: .2px; }
+  header h1 span { color: var(--brand-2); }
+  header small { opacity: .8; display: block; font-size: 12px; }
+  .hdr-right { display: flex; align-items: center; gap: 12px; font-size: 14px; text-align: right; }
+  .hdr-right select { width: auto; padding: 6px 8px; font-size: 13px; background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.3); }
+  .hdr-right select option { color: var(--ink); }
+  main { max-width: 1000px; margin: 0 auto; padding: 16px; }
+  nav { display: flex; gap: 6px; overflow-x: auto; padding: 10px 16px; background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; }
+  nav button { flex: none; border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 8px 14px; border-radius: 999px; font: inherit; font-size: 14px; cursor: pointer; }
+  nav button.active { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
+  .card h2 { font-size: 17px; margin: 0 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .card h2 small { font-weight: 400; font-size: 13px; color: var(--muted); }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  input, select, textarea { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: #fff; color: var(--ink); }
+  textarea { font-size: 13px; font-family: ui-monospace, Menlo, Consolas, monospace; min-height: 70px; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); outline-offset: 0; border-color: var(--brand); }
+  .btn { background: var(--brand); color: #fff; border: 0; padding: 12px 18px; border-radius: 10px; font: inherit; font-weight: 600; cursor: pointer; width: 100%; margin-top: 12px; }
+  .btn.secondary { background: #fff; color: var(--brand); border: 1px solid var(--brand); }
+  .btn.small { width: auto; padding: 8px 12px; font-size: 14px; margin: 0; }
+  .btn:disabled { opacity: .6; cursor: wait; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .link { background: none; border: 0; color: #fff; text-decoration: underline; cursor: pointer; font: inherit; font-size: 14px; padding: 0; }
+  .msg { padding: 10px 12px; border-radius: 10px; margin-top: 12px; font-size: 14px; }
+  .msg.ok { background: var(--ok-bg); color: var(--ok); }
+  .msg.err { background: var(--bad-bg); color: var(--bad); }
+  .tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin-bottom: 16px; }
+  .tile { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+  .tile .k { font-size: 13px; color: var(--muted); }
+  .tile .v { font-size: 24px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .tile .s { font-size: 12px; color: var(--muted); }
+  .tank { margin-bottom: 16px; }
+  .tank .row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; margin-bottom: 4px; flex-wrap: wrap; }
+  .bar { height: 14px; background: #eceae4; border-radius: 99px; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 99px; }
+  .alert { padding: 10px 12px; border-radius: 10px; margin-bottom: 8px; font-size: 14px; display: flex; gap: 8px; }
+  .alert.stock { background: var(--warn-bg); color: var(--warn); }
+  .alert.variance, .alert.cash { background: var(--bad-bg); color: var(--bad); }
+  .insight { border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; background: var(--soft); }
+  .insight.high { border-left-color: var(--bad); }
+  .insight b { display: block; margin-bottom: 4px; }
+  .insight p { margin: 0 0 4px; font-size: 14px; }
+  .insight .act { color: var(--info); font-size: 14px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; padding: 2px 7px; border-radius: 6px; background: var(--info-bg); color: var(--info); margin-right: 6px; vertical-align: 1px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 8px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child, th.l, td.l { text-align: left; }
+  th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; vertical-align: bottom; white-space: normal; }
+  td.neg { color: var(--bad); font-weight: 600; }
+  .scroll { overflow-x: auto; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+  .pill.ok { background: var(--ok-bg); color: var(--ok); }
+  .pill.flag { background: var(--bad-bg); color: var(--bad); }
+  .pill.incomplete { background: #eee; color: var(--muted); }
+  .nozzle { display: grid; grid-template-columns: 54px 1fr 1fr 80px; gap: 8px; align-items: end; margin-bottom: 8px; }
+  .nozzle b { padding-bottom: 12px; }
+  .hint { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+  .preview { font-size: 14px; margin-top: 6px; color: var(--ok); font-weight: 600; min-height: 20px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .seg button { border: 0; background: #fff; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; color: var(--muted); }
+  .seg button.on { background: var(--brand); color: #fff; }
+  .legend { display: flex; gap: 14px; font-size: 13px; color: var(--muted); margin-top: 6px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
+  .tankEdit { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 10px; background: var(--soft); }
+  pre.mail { white-space: pre-wrap; background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-size: 13px; margin: 12px 0 0; max-height: 360px; overflow: auto; }
+  footer { text-align: center; font-size: 12px; color: var(--muted); padding: 8px 16px 28px; }
+  /* ---- business ---- */
+  .pnl td, .pnl th { padding: 7px 6px; }
+  .pnl tr.total td { font-weight: 700; border-top: 2px solid var(--ink); }
+  .pnl tr.sub td { color: var(--muted); }
+  .roi { background: var(--ok-bg); border: 1px solid #bfe0cb; border-radius: var(--radius); padding: 16px; }
+  .roi .big { font-size: 34px; font-weight: 800; color: var(--ok); }
+  #offerList td.l, #festList td.l { white-space: normal; }
+  #offerList td.l:first-child { min-width: 220px; }
+  .ocrfill { background: #fff6d1 !important; border-color: #e0b84a !important; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #b8b3a6; display: inline-block; }
+  .dot.on { background: #2f9e5f; box-shadow: 0 0 0 4px rgba(47,158,95,.18); }
+  code { background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: 13px; }
+  .hidden { display: none !important; }
+  .printonly { display: none; }
+  .login { max-width: 380px; margin: 40px auto; }
+  @media (max-width: 480px) { .nozzle { grid-template-columns: 44px 1fr 1fr 64px; } .tile .v { font-size: 20px; } }
+  @media print {
+    @page { size: A4 landscape; margin: 12mm; }
+    body { background: #fff; font-size: 12px; }
+    header, nav, footer, .noprint, .msg { display: none !important; }
+    .printonly { display: block; }
+    main { max-width: none; padding: 0; }
+    .card { border: 0; padding: 0; margin-bottom: 14px; break-inside: avoid; }
+    th, td { padding: 4px; font-size: 11px; }
+    .scroll { overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Fuel<span>Cloud</span></h1><small id="pumpLabel">Fuel station management</small></div>
+  <div class="hdr-right">
+    <select id="lang" aria-label="Language"><option value="en">English</option><option value="hi">हिंदी</option><option value="mr">मराठी</option></select>
+    <div id="userBox" class="hidden"><span id="userName"></span><br><button class="link" id="logoutBtn">Log out</button></div>
+  </div>
+</header>
+
+<!-- LOGIN -->
+<main id="loginView">
+  <div class="card login">
+    <h2>Log in</h2>
+    <form id="loginForm">
+      <label for="lu">Username</label><input id="lu" autocomplete="username" required>
+      <label for="lp" style="margin-top:10px">Password</label><input id="lp" type="password" autocomplete="current-password" required>
+      <div id="newPwBox" class="hidden" style="margin-top:10px">
+        <label for="lnp">Set a new password (min 8 chars, with a number)</label><input id="lnp" type="password" autocomplete="new-password">
+      </div>
+      <button class="btn" type="submit">Log in</button>
+      <div id="loginMsg"></div>
+    </form>
+  </div>
+</main>
+
+<!-- APP -->
+<div id="appView" class="hidden">
+  <nav id="tabs">
+    <button data-tab="entry" class="active" data-i18n="navEntry">Enter data</button>
+    <button data-tab="dashboard" data-owner>Dashboard</button>
+    <button data-tab="dsr" data-owner>DSR &amp; Cash</button>
+    <button data-tab="business" data-owner>Business &amp; Profit</button>
+    <button data-tab="offers" data-owner>Offers &amp; Marketing</button>
+    <button data-tab="history">Entries</button>
+    <button data-tab="settings" data-owner>Settings</button>
+  </nav>
+  <main>
+    <!-- ENTRY -->
+    <section id="tab-entry">
+      <div class="card">
+        <h2><span data-i18n="shiftClosing">Shift closing</span>
+          <span class="btns"><label class="btn small" style="margin:0;cursor:pointer">📷 Scan register photo<input type="file" id="scanFile" accept="image/*" capture="environment" class="hidden"></label>
+          <a class="btn small secondary" href="/sample-register.jpg" download style="text-decoration:none">Sample photo</a></span></h2>
+        <div id="scanMsg"></div>
+        <form id="shiftForm">
+          <div class="grid">
+            <div><label data-i18n="date">Date</label><input type="date" name="date" required></div>
+            <div><label data-i18n="shift">Shift</label><select name="shift">
+              <option value="Morning" data-i18n="morning">Morning</option><option value="Evening" data-i18n="evening">Evening</option><option value="Night" data-i18n="night">Night</option></select></div>
+            <div><label data-i18n="attendant">Attendant</label><input name="attendant"></div>
+          </div>
+          <p class="hint" data-i18n="nozzleHint">Nozzle meter (totalizer) readings in litres. Testing = litres returned to tank after a 5 L test.</p>
+          <div class="nozzle" style="margin-top:8px"><span></span><label data-i18n="opening">Opening</label><label data-i18n="closing">Closing</label><label data-i18n="testing">Testing</label></div>
+          <div id="nozzleRows"></div>
+          <div class="grid" style="margin-top:8px">
+            <div><label data-i18n="cash">Cash ₹</label><input name="cash" type="number" step="0.01" min="0" inputmode="decimal"></div>
+            <div><label>UPI ₹</label><input name="upi" type="number" step="0.01" min="0" inputmode="decimal"></div>
+            <div><label data-i18n="card">Card ₹</label><input name="card" type="number" step="0.01" min="0" inputmode="decimal"></div>
+            <div><label data-i18n="credit">Credit (fleet) ₹</label><input name="credit" type="number" step="0.01" min="0" inputmode="decimal"></div>
+          </div>
+          <div id="shiftOffers"></div>
+          <button class="btn" type="submit" data-i18n="saveShift">Save shift</button>
+          <div class="msg-slot"></div>
+        </form>
+      </div>
+      <div class="card">
+        <h2><span data-i18n="dipTitle">Tank dip reading (end of day)</span>
+          <span class="seg" id="dipMode"><button type="button" data-mode="cm" class="on" data-i18n="cm">cm</button><button type="button" data-mode="litres" data-i18n="litres">Litres</button></span></h2>
+        <form id="dipForm">
+          <div class="grid">
+            <div><label data-i18n="date">Date</label><input type="date" name="date" required></div>
+            <div><label data-i18n="tank">Tank</label><select name="tankId" class="tankSelect"></select></div>
+            <div id="dipCmBox"><label data-i18n="dipCm">Dip-stick reading (cm)</label><input name="cm" type="number" step="0.1" min="0" inputmode="decimal"></div>
+            <div id="dipLBox" class="hidden"><label data-i18n="litres">Litres</label><input name="litres" type="number" step="0.01" min="0" inputmode="decimal"></div>
+          </div>
+          <div class="preview" id="dipPreview"></div>
+          <button class="btn" type="submit" data-i18n="saveDip">Save dip</button>
+          <div class="msg-slot"></div>
+        </form>
+      </div>
+      <div class="card">
+        <h2 data-i18n="tankerTitle">Tanker received</h2>
+        <form id="receiptForm">
+          <div class="grid">
+            <div><label data-i18n="date">Date</label><input type="date" name="date" required></div>
+            <div><label data-i18n="tank">Tank</label><select name="tankId" class="tankSelect"></select></div>
+            <div><label data-i18n="litresReceived">Litres received</label><input name="litres" type="number" step="0.01" min="1" inputmode="decimal" required></div>
+            <div><label data-i18n="invoice">Invoice no.</label><input name="invoiceNo"></div>
+          </div>
+          <button class="btn" type="submit" data-i18n="saveReceipt">Save receipt</button>
+          <div class="msg-slot"></div>
+        </form>
+      </div>
+
+      <div class="card" data-owner>
+        <h2>UPI / bank statement <small>owner · CSV from your UPI merchant app or bank</small></h2>
+        <p class="hint">Upload the day's statement. It goes straight to Amazon S3, a queue (SQS) triggers the import, and FuelCloud checks every rupee against what staff entered in the shift closing.</p>
+        <div class="btns" style="margin-top:12px">
+          <label class="btn small" style="margin:0;cursor:pointer">Choose CSV file<input type="file" id="upiFile" accept=".csv,text/csv" class="hidden"></label>
+          <button class="btn small secondary" id="upiSample" type="button">Download sample statement</button>
+        </div>
+        <div id="upiMsg"></div>
+        <div id="importList" style="margin-top:12px"></div>
+      </div>
+    </section>
+
+    <!-- DASHBOARD -->
+    <section id="tab-dashboard" class="hidden">
+      <div id="dashBody"><p class="hint">Loading…</p></div>
+      <div id="iotBody"></div>
+      <div class="card noprint">
+        <h2>Nightly email summary <small>sent automatically at 9 PM</small></h2>
+        <p class="hint">EventBridge Scheduler triggers a Lambda every night, which emails this summary to the owner through Amazon SNS. You can also send it now.</p>
+        <button class="btn secondary" id="sendSummaryBtn">Send today's summary now</button>
+        <div id="summaryOut"></div>
+      </div>
+    </section>
+
+    <!-- DSR -->
+    <section id="tab-dsr" class="hidden">
+      <div class="printonly"><h2 id="printTitle"></h2></div>
+      <div class="card noprint">
+        <div class="grid">
+          <div><label>From</label><input type="date" id="rFrom"></div>
+          <div><label>To</label><input type="date" id="rTo"></div>
+          <div><label>Tank</label><select id="rTank"><option value="">All tanks</option></select></div>
+          <div style="display:flex;align-items:end"><button class="btn small" id="rGo" style="width:100%;padding:11px">Show</button></div>
+        </div>
+        <div class="btns" style="margin-top:12px">
+          <button class="btn small secondary" id="printBtn">Print / Save PDF</button>
+          <button class="btn small secondary" id="csvBtn">Download Excel (CSV)</button>
+        </div>
+      </div>
+      <div class="card"><h2>Daily Stock Register (DSR) <small>all figures in litres</small></h2>
+        <p class="hint noprint">Book stock = opening dip + receipt − net meter sales. Variation = closing dip − book stock (negative = fuel missing). Flagged when it exceeds the tolerance in Settings.</p>
+        <div class="scroll" id="rStock"></div></div>
+      <div class="card"><h2>Cash reconciliation (per shift)</h2><div class="scroll" id="rCash"></div></div>
+      <div class="card"><h2>UPI check <small>bank statement vs shift entries</small></h2><div class="scroll" id="rUpi"></div></div>
+    </section>
+
+    <!-- OFFERS & MARKETING -->
+    <section id="tab-offers" class="hidden">
+      <div class="card"><h2>Upcoming festivals <small>next 90 days · plan offers early</small></h2><div id="festList"></div></div>
+      <div class="card">
+        <h2>Create an offer</h2>
+        <form id="offerForm">
+          <div class="grid">
+            <div><label>Offer name</label><input name="name" required placeholder="Monsoon umbrella"></div>
+            <div><label>Festival (optional)</label><input name="festival" placeholder="Christmas"></div>
+            <div><label>Starts</label><input type="date" name="startDate" required></div>
+            <div><label>Ends</label><input type="date" name="endDate" required></div>
+            <div><label>Fuel</label><select name="product"><option value="ANY">Any fuel</option></select></div>
+            <div><label>Vehicle</label><select name="vehicle"><option value="ANY">Any</option><option value="2W">2-wheeler</option><option value="4W">Car</option><option value="TRUCK">Truck</option></select></div>
+            <div><label>Minimum litres</label><input name="minLitres" type="number" step="0.5" min="0" placeholder="10"></div>
+            <div><label>or minimum ₹</label><input name="minAmount" type="number" step="50" min="0" placeholder="1000"></div>
+            <div style="grid-column:span 2"><label>Customer gets</label><input name="reward" required placeholder="Free umbrella"></div>
+            <div><label>Cost of one gift ₹</label><input name="rewardCost" type="number" min="0" step="1" required></div>
+            <div><label>Gifts in stock</label><input name="stock" type="number" min="0" step="1" placeholder="optional"></div>
+          </div>
+          <button class="btn" type="submit">Save offer</button>
+          <div class="msg-slot"></div>
+        </form>
+      </div>
+      <div class="card"><h2>Offer performance <small>offer days vs the same number of days before</small></h2><div class="scroll" id="offerList"></div>
+        <p class="hint">Extra gross profit = extra litres × dealer commission. Staff record gifts given in each shift closing.</p></div>
+      <div class="card"><h2>Marketing playbook for the pump</h2><div class="grid" id="playbook"></div></div>
+    </section>
+
+    <!-- BUSINESS -->
+    <section id="tab-business" class="hidden">
+      <div id="bizBody"><p class="hint">Loading…</p></div>
+    </section>
+
+    <!-- HISTORY -->
+    <section id="tab-history" class="hidden">
+      <div class="card">
+        <div class="grid"><div><label>Date</label><input type="date" id="hDate"></div></div>
+        <div id="hBody" style="margin-top:12px"></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="tab-settings" class="hidden">
+      <form id="settingsForm">
+        <div class="card">
+          <h2>Pump</h2>
+          <div class="grid">
+            <div><label>Pump name</label><input name="pumpName"></div>
+            <div><label>Stock tolerance (% of sales)</label><input name="tolerancePct" type="number" step="0.01"></div>
+            <div><label>Cash tolerance (₹ per shift)</label><input name="cashToleranceRs" type="number" step="1"></div>
+            <div><label>Low stock warning (%)</label><input name="lowStockPct" type="number" step="1"></div>
+            <div><label>Reorder tanker below (%)</label><input name="reorderPct" type="number" step="1"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Today's rates (₹/L)</h2>
+          <div class="grid" id="rateRows"></div>
+        </div>
+        <div class="card">
+          <h2>Business inputs <small>used for Profit & Loss</small></h2>
+          <div class="grid" id="marginRows"></div>
+          <div class="grid" style="margin-top:12px">
+            <div><label>Salaries ₹/month</label><input data-opex="salaries" type="number"></div>
+            <div><label>Electricity ₹/month</label><input data-opex="electricity" type="number"></div>
+            <div><label>Maintenance ₹/month</label><input data-opex="maintenance" type="number"></div>
+            <div><label>Other ₹/month</label><input data-opex="other" type="number"></div>
+            <div><label>UPI fee ₹ (per payment > ₹2,000)</label><input name="upiMdrFlat" type="number" step="0.5"></div>
+            <div><label>Card fee %</label><input name="cardMdrPct" type="number" step="0.05"></div>
+            <div><label>FuelCloud price ₹/month</label><input name="subscriptionPerMonth" type="number"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Tanks &amp; dip charts</h2>
+          <p class="hint">Diameter is used to calculate litres from the dip in cm (horizontal cylindrical tank). For exact figures, paste the tank's official calibration chart as "cm,litres" lines; it overrides the calculation.</p>
+          <div id="tankRows" style="margin-top:10px"></div>
+          <button type="button" class="btn small secondary" id="addTank">+ Add tank</button>
+          <label style="margin-top:14px">Nozzles (nozzle:tank, separated by commas)</label><input name="nozzles" placeholder="N1:T1, N2:T1, N3:T2, N4:T2">
+        </div>
+        <button class="btn" type="submit">Save settings</button>
+        <div class="msg-slot"></div>
+      </form>
+      <div class="card" style="margin-top:16px">
+        <h2>Demo data</h2>
+        <p class="hint">Fills the last 3 weeks with realistic shift readings and 24 months of monthly sales. Planted problems: a one-day petrol loss, a slow diesel leak hidden inside tolerance, and an attendant with repeated cash shortages. The sample UPI statement (Enter data tab) hides a ₹1,200 fake payment.</p>
+        <button class="btn secondary" id="seedBtn">Load demo data</button>
+        <div class="msg-slot" id="seedMsg"></div>
+      </div>
+    </section>
+  </main>
+  <footer>FuelCloud · CloudFront · S3 · Lambda · DynamoDB · SQS · Cognito · SNS · EventBridge</footer>
+</div>
+
+<script>
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const mem = {};
+  const store = {
+    get(k) { try { return sessionStorage.getItem(k); } catch { return mem[k] ?? null; } },
+    set(k, v) { try { sessionStorage.setItem(k, v); } catch { mem[k] = v; } },
+    clear() { try { sessionStorage.clear(); } catch {} for (const k in mem) delete mem[k]; }
+  };
+  const prefs = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+  };
+  let me = null, pendingSession = null, dipLib = null, lastDsr = null;
+
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (n, d = 0) => n === null || n === undefined ? "—" : Number(n).toLocaleString("en-IN", { maximumFractionDigits: d, minimumFractionDigits: d });
+  const rupees = (n) => { const v = Math.round(Number(n) || 0); return (v < 0 ? "−₹" : "₹") + fmt(Math.abs(v), 0); };
+  const productColor = (p) => p === "HSD" ? "var(--hsd)" : p === "MS" ? "var(--ms)" : "#7a6fb0";
+  const addDays = (d, n) => { const x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  const niceDate = (d) => d ? new Date(d + "T00:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "short", weekday: "short", timeZone: "UTC" }) : "—";
+
+  // ---------- languages (staff entry screen) ----------
+  const T = {
+    hi: { navEntry: "डेटा दर्ज करें", shiftClosing: "शिफ्ट समाप्ति", date: "तारीख", shift: "शिफ्ट", attendant: "कर्मचारी", morning: "सुबह", evening: "शाम", night: "रात",
+      nozzleHint: "नोज़ल मीटर (टोटलाइज़र) रीडिंग लीटर में। टेस्टिंग = 5 लीटर जाँच के बाद टैंक में वापस डाला गया ईंधन।", opening: "शुरुआती", closing: "अंतिम", testing: "टेस्टिंग",
+      cash: "नकद ₹", card: "कार्ड ₹", credit: "उधार (फ्लीट) ₹", saveShift: "शिफ्ट सेव करें", dipTitle: "टैंक डिप रीडिंग (दिन के अंत में)", tank: "टैंक",
+      cm: "सेमी", litres: "लीटर", dipCm: "डिप-स्टिक रीडिंग (सेमी)", saveDip: "डिप सेव करें", tankerTitle: "टैंकर प्राप्त", litresReceived: "प्राप्त लीटर",
+      invoice: "चालान नं.", saveReceipt: "रसीद सेव करें", saved: "सेव हो गया ✓", equals: "बराबर" },
+    mr: { navEntry: "माहिती भरा", shiftClosing: "शिफ्ट बंद", date: "तारीख", shift: "शिफ्ट", attendant: "कर्मचारी", morning: "सकाळ", evening: "संध्याकाळ", night: "रात्र",
+      nozzleHint: "नोझल मीटर (टोटलायझर) रीडिंग लिटरमध्ये. टेस्टिंग = 5 लिटर तपासणीनंतर टाकीत परत टाकलेले इंधन.", opening: "सुरुवातीचे", closing: "शेवटचे", testing: "टेस्टिंग",
+      cash: "रोख ₹", card: "कार्ड ₹", credit: "उधारी (फ्लीट) ₹", saveShift: "शिफ्ट जतन करा", dipTitle: "टाकी डिप रीडिंग (दिवसअखेर)", tank: "टाकी",
+      cm: "सेमी", litres: "लिटर", dipCm: "डिप-स्टिक रीडिंग (सेमी)", saveDip: "डिप जतन करा", tankerTitle: "टँकर मिळाला", litresReceived: "मिळालेले लिटर",
+      invoice: "बिल क्र.", saveReceipt: "पावती जतन करा", saved: "जतन झाले ✓", equals: "म्हणजे" }
+  };
+  const EN = {};
+  $$("[data-i18n]").forEach((el) => (EN[el.dataset.i18n] = el.textContent));
+  EN.saved = "Saved ✓"; EN.equals = "=";
+  let lang = prefs.get("lang") || "en";
+  const t = (k) => (T[lang] && T[lang][k]) || EN[k] || k;
+  function applyLang() {
+    $("#lang").value = lang;
+    document.documentElement.lang = lang;
+    $$("[data-i18n]").forEach((el) => (el.textContent = t(el.dataset.i18n)));
+    updateDipPreview();
+  }
+  $("#lang").addEventListener("change", (e) => { lang = e.target.value; prefs.set("lang", lang); applyLang(); });
+
+  function showMsg(slot, text, ok) {
+    slot.innerHTML = `<div class="msg ${ok ? "ok" : "err"}">${esc(text)}</div>`;
+    if (ok) setTimeout(() => (slot.innerHTML = ""), 5000);
+  }
+
+  // ---------- API with automatic token refresh ----------
+  async function api(path, opts = {}) {
+    const doFetch = () => fetch(path, {
+      method: opts.method || "GET",
+      headers: { "content-type": "application/json", ...(store.get("id") ? { authorization: "Bearer " + store.get("id") } : {}) },
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    });
+    let res = await doFetch();
+    if (res.status === 401 && store.get("refresh") && !path.startsWith("/api/login")) {
+      const r = await fetch("/api/refresh", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refreshToken: store.get("refresh") }) });
+      if (r.ok) { store.set("id", (await r.json()).idToken); res = await doFetch(); }
+    }
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401 && !path.startsWith("/api/login") && !path.startsWith("/api/new-password")) { logout(); throw new Error(data.error || "Please log in again"); }
+    if (!res.ok) throw new Error(data.error || "Request failed");
+    return data;
+  }
+
+  // ---------- login ----------
+  $("#loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = $("button", e.target); btn.disabled = true;
+    const slot = $("#loginMsg");
+    try {
+      const r = pendingSession
+        ? await api("/api/new-password", { method: "POST", body: { username: $("#lu").value, newPassword: $("#lnp").value, session: pendingSession } })
+        : await api("/api/login", { method: "POST", body: { username: $("#lu").value, password: $("#lp").value } });
+      if (r.challenge === "NEW_PASSWORD_REQUIRED") {
+        pendingSession = r.session; $("#newPwBox").classList.remove("hidden"); $("#lnp").required = true;
+        showMsg(slot, "First login: please set a new password.", true); return;
+      }
+      if (r.challenge) throw new Error("Unsupported login step: " + r.challenge);
+      store.set("id", r.idToken); store.set("refresh", r.refreshToken);
+      pendingSession = null;
+      await start();
+    } catch (err) { showMsg(slot, err.message, false); }
+    finally { btn.disabled = false; }
+  });
+
+  function logout() {
+    store.clear(); me = null;
+    $("#appView").classList.add("hidden"); $("#userBox").classList.add("hidden"); $("#loginView").classList.remove("hidden");
+  }
+  $("#logoutBtn").addEventListener("click", logout);
+
+  async function start() {
+    me = await api("/api/me");
+    try { dipLib = await import("/lib/dipchart.js"); } catch { dipLib = null; }
+    $("#loginView").classList.add("hidden"); $("#appView").classList.remove("hidden"); $("#userBox").classList.remove("hidden");
+    $("#userName").textContent = `${me.username} · ${me.role}`;
+    $("#pumpLabel").textContent = me.settings.pumpName;
+    $$("[data-owner]").forEach((b) => b.classList.toggle("hidden", me.role !== "owner"));
+    $$('input[type=date]').forEach((i) => { if (!i.value) i.value = me.today; });
+    $("#rFrom").value = addDays(me.today, -6);
+    buildForms();
+    applyLang();
+    showTab(me.role === "owner" ? "dashboard" : "entry");
+  }
+
+  // ---------- tabs ----------
+  function showTab(name) {
+    $$("#tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+    $$("main section").forEach((s) => s.classList.toggle("hidden", s.id !== "tab-" + name));
+    if (name === "dashboard") loadDashboard();
+    clearInterval(iotPoll); iotPoll = null;
+    if (name === "dashboard") { loadSensors(); iotPoll = setInterval(loadSensors, 5000); }
+    if (name === "dsr") loadDsr();
+    if (name === "history") loadHistory();
+    if (name === "settings") fillSettings();
+    if (name === "business") loadBusiness();
+    if (name === "offers") loadOffers();
+    if (name === "entry") loadShiftOffers();
+    if (name === "entry" && me.role === "owner") loadImports();
+  }
+  $("#tabs").addEventListener("click", (e) => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); });
+
+  // ---------- entry forms ----------
+  const productName = (id) => me.settings.products.find((p) => p.id === id)?.name || id;
+  const tankById = (id) => me.settings.tanks.find((x) => x.id === id);
+  function buildForms() {
+    const s = me.settings;
+    $$(".tankSelect").forEach((sel) => {
+      sel.innerHTML = s.tanks.map((t) => `<option value="${esc(t.id)}">${esc(t.id)} – ${esc(productName(t.product))}</option>`).join("");
+    });
+    $("#rTank").innerHTML = '<option value="">All tanks</option>' + s.tanks.map((t) => `<option value="${esc(t.id)}">${esc(t.id)} – ${esc(productName(t.product))}</option>`).join("");
+    $("#nozzleRows").innerHTML = s.nozzles.map((n) => {
+      const tk = tankById(n.tankId);
+      return `<div class="nozzle" data-nozzle="${esc(n.id)}">
+        <b style="color:${productColor(tk?.product)}">${esc(n.id)}</b>
+        <input placeholder="${esc(tk?.product || "")}" data-f="open" type="number" step="0.01" inputmode="decimal" aria-label="${esc(n.id)} opening">
+        <input data-f="close" type="number" step="0.01" inputmode="decimal" aria-label="${esc(n.id)} closing">
+        <input data-f="testing" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0" aria-label="${esc(n.id)} testing"></div>`;
+    }).join("");
+    setDipMode(prefs.get("dipMode") || "cm");
+  }
+  const formObj = (f) => Object.fromEntries(new FormData(f).entries());
+
+  // dip: cm (with live litres preview) or litres
+  let dipMode = "cm";
+  function setDipMode(m) {
+    dipMode = m; prefs.set("dipMode", m);
+    $$("#dipMode button").forEach((b) => b.classList.toggle("on", b.dataset.mode === m));
+    $("#dipCmBox").classList.toggle("hidden", m !== "cm");
+    $("#dipLBox").classList.toggle("hidden", m !== "litres");
+    $("#dipForm [name=cm]").required = m === "cm";
+    $("#dipForm [name=litres]").required = m === "litres";
+    updateDipPreview();
+  }
+  $("#dipMode").addEventListener("click", (e) => { if (e.target.dataset.mode) setDipMode(e.target.dataset.mode); });
+  function updateDipPreview() {
+    const out = $("#dipPreview");
+    if (!me || dipMode !== "cm") { out.textContent = ""; return; }
+    const tk = tankById($("#dipForm [name=tankId]").value);
+    const cm = parseFloat($("#dipForm [name=cm]").value);
+    if (!tk || !Number.isFinite(cm) || !dipLib) { out.textContent = ""; return; }
+    const l = dipLib.cmToLitres(tk, cm);
+    out.textContent = l === null ? "No dip chart or diameter for this tank. Switch to litres." : `${fmt(cm, 1)} cm ${t("equals")} ${fmt(l)} L (${fmt(l / tk.capacity * 100, 1)}%)`;
+  }
+  $("#dipForm").addEventListener("input", updateDipPreview);
+
+  function wire(formId, path, build) {
+    $(formId).addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = e.target, btn = $("button[type=submit]", f), slot = $(".msg-slot", f);
+      btn.disabled = true;
+      try {
+        const r = await api(path, { method: "POST", body: build(f) });
+        let text = t("saved");
+        if (r.expected !== undefined) text += `  Sales ${rupees(r.expected)} · collected ${rupees(r.collected)} · difference ${rupees(r.difference)}`;
+        if (r.cm !== undefined) text += `  ${fmt(r.cm, 1)} cm = ${fmt(r.litres)} L`;
+        showMsg(slot, text, true);
+        $$("input:not([type=date])", f).forEach((i) => (i.value = ""));
+        updateDipPreview();
+      } catch (err) { showMsg(slot, err.message, false); }
+      finally { btn.disabled = false; }
+    });
+  }
+  wire("#dipForm", "/api/dip", (f) => {
+    const o = formObj(f);
+    if (dipMode === "cm") delete o.litres; else delete o.cm;
+    return o;
+  });
+  wire("#receiptForm", "/api/receipt", formObj);
+  wire("#shiftForm", "/api/shift", (f) => {
+    const o = formObj(f);
+    o.readings = $$("#nozzleRows [data-nozzle]").map((row) => ({
+      nozzleId: row.dataset.nozzle,
+      open: $("[data-f=open]", row).value, close: $("[data-f=close]", row).value, testing: $("[data-f=testing]", row).value
+    })).filter((r) => r.open !== "" || r.close !== "");
+    o.offers = Object.fromEntries($$("#shiftOffers [data-offer]").map((i) => [i.dataset.offer, i.value]).filter(([, v]) => v !== ""));
+    return o;
+  });
+
+  // ---------- dashboard ----------
+  async function loadDashboard() {
+    const el = $("#dashBody");
+    try {
+      const d = await api("/api/dashboard");
+      const products = me.settings.products;
+      const diff = d.todayTotals.collected - d.todayTotals.amount;
+      el.innerHTML = `
+        <div class="tiles">
+          <div class="tile"><div class="k">Today's sales</div><div class="v">${rupees(d.todayTotals.amount)}</div><div class="s">${d.todayTotals.shifts} shift(s) entered</div></div>
+          <div class="tile"><div class="k">Collected today</div><div class="v">${rupees(d.todayTotals.collected)}</div><div class="s" style="color:${Math.abs(diff) > me.settings.cashToleranceRs ? "var(--bad)" : "var(--muted)"}">${diff >= 0 ? "+" : "−"}${rupees(Math.abs(diff))} vs sales</div></div>
+          ${products.map((p) => `<div class="tile"><div class="k">${esc(p.name)} today</div><div class="v">${fmt(d.todayTotals.byProduct[p.id])} L</div><div class="s">@ ₹${fmt(p.rate, 2)}/L</div></div>`).join("")}
+        </div>
+        <div class="card"><h2>Alerts <small>last 7 days</small></h2>${d.alerts.length ? d.alerts.map((a) => `<div class="alert ${a.type}">⚠ ${esc(a.text)}</div>`).join("") : '<p class="hint">No problems found in the last 7 days.</p>'}</div>
+        <div class="card"><h2>Smart insights <small>patterns across the last 30 days</small></h2>
+          ${d.insights.length ? d.insights.map((i) => `<div class="insight ${i.severity}"><b><span class="tag">${i.kind === "trend" ? "Trend" : i.kind === "outlier" ? "Outlier" : "Pattern"}</span>${esc(i.title)}</b><p>${esc(i.detail)}</p><div class="act">→ ${esc(i.action)}</div></div>`).join("")
+            : '<p class="hint">No unusual patterns. Insights need about a week of data.</p>'}</div>
+        <div class="card"><h2>Tank stock</h2>${d.tanks.map((tk) => `
+          <div class="tank"><div class="row"><span><b>${esc(tk.tankId)}</b> ${esc(productName(tk.product))}</span>
+          <span>${fmt(tk.stock)} / ${fmt(tk.capacity)} L ${tk.daysLeft !== null ? "· ~" + fmt(tk.daysLeft, 1) + " days left" : ""}</span></div>
+          <div class="bar"><i style="width:${Math.max(0, Math.min(100, tk.pct ?? 0))}%;background:${tk.lowStock ? "var(--bad)" : productColor(tk.product)}"></i></div>
+          <p class="hint">${tk.lastDipDate ? "Based on dip of " + esc(tk.lastDipDate) : "No dip reading yet"}${tk.orderBy ? ` · <b style="color:var(--warn)">Order tanker by ${esc(niceDate(tk.orderBy))}</b>` : ""}</p></div>`).join("")}</div>
+        ${forecastCard(d.forecast)}
+        <div class="card"><h2>Litres sold <small>last 7 days</small></h2>${salesChart(d.dailySales, products)}</div>`;
+    } catch (err) { el.innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
+  }
+
+  function forecastCard(f) {
+    const ok = f.tanks.filter((x) => x.enoughData);
+    if (!ok.length) return `<div class="card"><h2>Demand forecast</h2><p class="hint">Needs at least 3 days of shift data.</p></div>`;
+    const days = ok[0].next;
+    return `<div class="card"><h2>Demand forecast <small>next 7 days · ${esc(f.method)}</small></h2>
+      <div class="tiles" style="margin-bottom:12px">${f.products.map((p) => `<div class="tile"><div class="k">${esc(p.name)} next 7 days</div><div class="v">${fmt(p.litres)} L</div><div class="s">≈ ${rupees(p.revenue)} revenue</div></div>`).join("")}</div>
+      <div class="scroll"><table><tr><th class="l">Tank</th>${days.map((d) => `<th>${esc(d.day)}<br>${esc(d.date.slice(8))}/${esc(d.date.slice(5, 7))}</th>`).join("")}<th>Accuracy*</th></tr>
+      ${ok.map((tk) => `<tr><td class="l"><b>${esc(tk.tankId)}</b> ${esc(tk.product)}<br><span class="hint">sales / stock left</span></td>
+        ${tk.next.map((d) => `<td>${fmt(d.litres)}<br><span class="${d.projectedStock !== null && d.projectedStock < (me.settings.reorderPct / 100) * (tankById(tk.tankId)?.capacity || 0) ? "neg" : "hint"}">${fmt(d.projectedStock)}</span></td>`).join("")}
+        <td>${tk.accuracyPct !== null ? fmt(tk.accuracyPct, 1) + "%" : "—"}</td></tr>`).join("")}</table></div>
+      <p class="hint">*Accuracy = 100 − mean absolute % error when the model predicted each of the last 7 days using only earlier data. Red = stock below the reorder level.</p></div>`;
+  }
+
+  function salesChart(days, products) {
+    const W = 640, H = 220, pad = 34, bw = (W - pad) / days.length;
+    const max = Math.max(1, ...days.map((d) => products.reduce((a, p) => a + (d[p.id] || 0), 0)));
+    const bars = days.map((d, i) => {
+      let y = H - 24, out = "";
+      for (const p of products) {
+        const h = ((d[p.id] || 0) / max) * (H - 50);
+        y -= h;
+        out += `<rect x="${pad + i * bw + bw * 0.18}" y="${y}" width="${bw * 0.64}" height="${h}" fill="${productColor(p.id)}" rx="3"><title>${esc(p.name)} ${fmt(d[p.id])} L on ${esc(d.date)}</title></rect>`;
+      }
+      return out + `<text x="${pad + i * bw + bw / 2}" y="${H - 6}" text-anchor="middle" font-size="12" fill="#66706c">${esc(d.date.slice(8))}/${esc(d.date.slice(5, 7))}</text>`;
+    }).join("");
+    return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-height:280px" role="img" aria-label="Litres sold per day">
+      <text x="0" y="14" font-size="11" fill="#66706c">${fmt(max)} L</text>
+      <line x1="${pad}" x2="${W}" y1="${H - 24}" y2="${H - 24}" stroke="#e2e0d9"/>${bars}</svg>
+      <div class="legend">${products.map((p) => `<span><i style="background:${productColor(p.id)}"></i>${esc(p.name)}</span>`).join("")}</div>`;
+  }
+
+  $("#sendSummaryBtn").addEventListener("click", async (e) => {
+    e.target.disabled = true;
+    try {
+      const r = await api("/api/send-summary", { method: "POST" });
+      $("#summaryOut").innerHTML = `<div class="msg ok">${r.messageId ? "Sent to the owner's email through Amazon SNS ✓" : "Preview only (no email topic configured)."}</div><pre class="mail"><b>${esc(r.subject)}</b>\n\n${esc(r.message)}</pre>`;
+    } catch (err) { showMsg($("#summaryOut"), err.message, false); }
+    finally { e.target.disabled = false; }
+  });
+
+  // ---------- DSR ----------
+  async function loadDsr() {
+    try {
+      const r = await api(`/api/reconcile?from=${$("#rFrom").value}&to=${$("#rTo").value}`);
+      const tankFilter = $("#rTank").value;
+      const stock = r.stock.filter((x) => !tankFilter || x.tankId === tankFilter);
+      lastDsr = { ...r, stock };
+      $("#printTitle").textContent = `${me.settings.pumpName} — Daily Stock Register ${r.from} to ${r.to}${tankFilter ? " (" + tankFilter + ")" : ""}`;
+      const v = (n) => `<td class="${n < 0 ? "neg" : ""}">${fmt(n)}</td>`;
+      $("#rStock").innerHTML = `<table><tr><th class="l">Date</th><th class="l">Tank</th><th>Opening stock (dip)</th><th>Receipt</th><th>Total stock</th><th>Sales by meter</th><th>Pump test</th><th>Net sales by meter</th><th>Book stock</th><th>Closing dip</th><th>Sales by dip</th><th>Variation</th><th>Var %</th><th>Cumulative variation</th><th class="l">Status</th></tr>
+        ${stock.map((x) => `<tr><td class="l">${esc(x.date)}</td><td class="l">${esc(x.tankId)} ${esc(x.product)}</td><td>${fmt(x.opening)}</td><td>${fmt(x.receipts)}</td><td>${fmt(x.totalStock)}</td>
+        <td>${fmt(x.grossMeterSales)}</td><td>${fmt(x.pumpTest)}</td><td>${fmt(x.sales)}</td><td>${fmt(x.expectedClosing)}</td><td>${fmt(x.actualClosing)}</td><td>${fmt(x.salesByDip)}</td>
+        ${x.variance !== undefined ? v(x.variance) : "<td>—</td>"}<td>${x.variancePct !== undefined ? fmt(x.variancePct, 2) : "—"}</td>${v(x.cumulative)}
+        <td class="l"><span class="pill ${x.status}" title="${esc(x.note || "")}">${x.status === "flag" ? "Check" : x.status === "ok" ? "OK" : "Missing dip"}</span></td></tr>`).join("")}</table>`;
+      $("#rCash").innerHTML = r.cash.length ? `<table><tr><th class="l">Date</th><th class="l">Shift</th><th class="l">Attendant</th><th>Expected</th><th>Collected</th><th>Difference</th><th class="l">Status</th></tr>
+        ${r.cash.map((c) => `<tr><td class="l">${esc(c.date)}</td><td class="l">${esc(c.shift)}</td><td class="l">${esc(c.attendant)}</td><td>${rupees(c.expected)}</td><td>${rupees(c.collected)}</td><td class="${c.difference < -me.settings.cashToleranceRs ? "neg" : ""}">${rupees(c.difference)}</td>
+        <td class="l"><span class="pill ${c.status}">${c.status === "flag" ? (c.difference < 0 ? "Short" : "Excess") : "OK"}</span></td></tr>`).join("")}</table>` : '<p class="hint">No shifts in this range.</p>';
+      const upi = (r.upi || []).filter((u) => u.status !== "no-statement" || u.entered);
+      $("#rUpi").innerHTML = upi.length ? `<table><tr><th class="l">Date</th><th>Payments</th><th>Bank received</th><th>Staff entered</th><th>Difference</th><th>UPI fees</th><th class="l">Status</th></tr>
+        ${upi.map((u) => `<tr><td class="l">${esc(u.date)}</td><td>${u.payments || "—"}</td><td>${u.statement !== null ? rupees(u.statement) : "—"}</td><td>${rupees(u.entered)}</td>
+          <td class="${u.difference < 0 ? "neg" : ""}">${u.difference !== null ? rupees(u.difference) : "—"}</td><td>${u.fees ? rupees(u.fees) : "—"}</td>
+          <td class="l"><span class="pill ${u.status === "no-statement" ? "incomplete" : u.status}">${u.status === "flag" ? (u.difference < 0 ? "Missing in bank" : "Extra in bank") : u.status === "ok" ? "OK" : "No statement"}</span></td></tr>`).join("")}</table>
+        <p class="hint">"Missing in bank" means staff counted UPI money the bank never received, e.g. a fake "payment successful" screen.</p>` : '<p class="hint">Upload a UPI statement in Enter data.</p>';
+    } catch (err) { $("#rStock").innerHTML = `<div class="msg err">${esc(err.message)}</div>`; $("#rCash").innerHTML = ""; }
+  }
+  $("#rGo").addEventListener("click", loadDsr);
+  $("#rTank").addEventListener("change", loadDsr);
+  $("#printBtn").addEventListener("click", () => window.print());
+  $("#csvBtn").addEventListener("click", () => {
+    if (!lastDsr) return;
+    const head = ["Date", "Tank", "Product", "Opening stock (dip)", "Receipt", "Total stock", "Sales by meter", "Pump test", "Net sales by meter", "Book stock", "Closing dip", "Sales by dip", "Variation", "Variation %", "Cumulative variation", "Status"];
+    const rows = lastDsr.stock.map((x) => [x.date, x.tankId, x.product, x.opening, x.receipts, x.totalStock, x.grossMeterSales, x.pumpTest, x.sales, x.expectedClosing, x.actualClosing, x.salesByDip, x.variance, x.variancePct, x.cumulative, x.status]);
+    const cash = [[], ["Cash reconciliation"], ["Date", "Shift", "Attendant", "Expected", "Collected", "Difference", "Status"],
+      ...lastDsr.cash.map((c) => [c.date, c.shift, c.attendant, c.expected, c.collected, c.difference, c.status])];
+    const csv = [[`${me.settings.pumpName} DSR ${lastDsr.from} to ${lastDsr.to}`], head, ...rows, ...cash]
+      .map((r) => r.map((v) => v === null || v === undefined ? "" : `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
+    a.download = `DSR_${lastDsr.from}_to_${lastDsr.to}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+
+  // ---------- entries list ----------
+  async function loadHistory() {
+    const el = $("#hBody");
+    try {
+      const r = await api(`/api/entries?date=${$("#hDate").value}`);
+      const del = (sk) => me.role === "owner" ? `<button class="btn small secondary" data-del="${esc(sk)}">Delete</button>` : "";
+      const time = (x) => x.createdAt ? new Date(x.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "";
+      const rows = [
+        ...r.shifts.map((s) => `<tr><td class="l">Shift · ${esc(s.shift)}<br><span class="hint">${esc(s.attendant)}</span></td><td>${fmt(s.readings.reduce((a, x) => a + x.litres, 0))} L${s.expected !== undefined ? "<br>" + rupees(s.expected) : ""}</td><td class="l hint">by ${esc(s.by)} ${esc(time(s))}</td><td>${del(`SHIFT#${s.date}#${s.id}`)}</td></tr>`),
+        ...r.dips.map((d) => `<tr><td class="l">Dip · ${esc(d.tankId)}</td><td>${fmt(d.litres)} L${d.cm !== undefined ? "<br>" + fmt(d.cm, 1) + " cm" : ""}</td><td class="l hint">by ${esc(d.by)} ${esc(time(d))}</td><td>${del(`DIP#${d.date}#${d.id}`)}</td></tr>`),
+        ...r.receipts.map((d) => `<tr><td class="l">Tanker · ${esc(d.tankId)}<br><span class="hint">${esc(d.invoiceNo)}</span></td><td>${fmt(d.litres)} L</td><td class="l hint">by ${esc(d.by)} ${esc(time(d))}</td><td>${del(`RCPT#${d.date}#${d.id}`)}</td></tr>`)
+      ];
+      el.innerHTML = rows.length ? `<div class="scroll"><table>${rows.join("")}</table></div>` : '<p class="hint">Nothing entered for this date.</p>';
+    } catch (err) { el.innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
+  }
+  $("#hDate").addEventListener("change", loadHistory);
+  $("#hBody").addEventListener("click", async (e) => {
+    const sk = e.target.dataset.del;
+    if (!sk || !confirm("Delete this entry? This cannot be undone.")) return;
+    try { await api(`/api/entries?sk=${encodeURIComponent(sk)}`, { method: "DELETE" }); loadHistory(); }
+    catch (err) { alert(err.message); }
+  });
+
+  // ---------- settings ----------
+  function tankRow(tk = {}) {
+    const chart = Array.isArray(tk.dipChart) ? tk.dipChart.map((r) => r.join(",")).join("\n") : "";
+    return `<div class="tankEdit" data-tank>
+      <div class="grid">
+        <div><label>Tank ID</label><input data-k="id" value="${esc(tk.id || "")}" required></div>
+        <div><label>Product</label><select data-k="product">${me.settings.products.map((p) => `<option value="${esc(p.id)}" ${p.id === tk.product ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div>
+        <div><label>Capacity (L)</label><input data-k="capacity" type="number" value="${esc(tk.capacity ?? "")}" required></div>
+        <div><label>Diameter (cm)</label><input data-k="diameterCm" type="number" step="0.1" value="${esc(tk.diameterCm ?? "")}"></div>
+      </div>
+      <label style="margin-top:8px">Calibration chart (optional, one "cm,litres" per line)</label>
+      <textarea data-k="dipChart" placeholder="0,0&#10;10,182&#10;20,512&#10;…">${esc(chart)}</textarea>
+      <button type="button" class="btn small secondary" data-remove style="margin-top:8px">Remove tank</button></div>`;
+  }
+  function fillSettings() {
+    const s = me.settings, f = $("#settingsForm");
+    for (const k of ["pumpName", "tolerancePct", "cashToleranceRs", "lowStockPct", "reorderPct", "upiMdrFlat", "cardMdrPct", "subscriptionPerMonth"]) f.elements[k].value = s[k] ?? "";
+    $("#marginRows").innerHTML = s.products.map((p) => `<div><label>${esc(p.name)} dealer commission ₹/L</label><input data-margin="${esc(p.id)}" type="number" step="0.01" value="${esc(p.margin ?? "")}"></div>`).join("");
+    $$("[data-opex]").forEach((i) => (i.value = s.opex?.[i.dataset.opex] ?? ""));
+    f.elements.nozzles.value = s.nozzles.map((n) => `${n.id}:${n.tankId}`).join(", ");
+    $("#rateRows").innerHTML = s.products.map((p) => `<div><label>${esc(p.name)}</label><input data-rate="${esc(p.id)}" type="number" step="0.01" value="${esc(p.rate)}"></div>`).join("");
+    $("#tankRows").innerHTML = s.tanks.map(tankRow).join("");
+  }
+  $("#addTank").addEventListener("click", () => $("#tankRows").insertAdjacentHTML("beforeend", tankRow()));
+  $("#tankRows").addEventListener("click", (e) => { if (e.target.hasAttribute("data-remove")) e.target.closest("[data-tank]").remove(); });
+  $("#settingsForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target, slot = $(".msg-slot", f);
+    try {
+      const o = formObj(f);
+      const body = {
+        pumpName: o.pumpName, tolerancePct: o.tolerancePct, cashToleranceRs: o.cashToleranceRs, lowStockPct: o.lowStockPct, reorderPct: o.reorderPct,
+        upiMdrFlat: o.upiMdrFlat, cardMdrPct: o.cardMdrPct, subscriptionPerMonth: o.subscriptionPerMonth,
+        opex: Object.fromEntries($$("[data-opex]").map((i) => [i.dataset.opex, i.value])),
+        products: me.settings.products.map((p) => ({ ...p, rate: $(`[data-rate="${p.id}"]`).value, margin: $(`[data-margin="${p.id}"]`).value })),
+        tanks: $$("#tankRows [data-tank]").map((row) => {
+          const g = (k) => $(`[data-k=${k}]`, row).value.trim();
+          return { id: g("id"), product: g("product"), capacity: g("capacity"), diameterCm: g("diameterCm"), dipChart: g("dipChart") };
+        }),
+        nozzles: o.nozzles.split(",").map((x) => x.trim()).filter(Boolean).map((x) => { const [id, tankId] = x.split(":").map((y) => y.trim()); return { id, tankId }; })
+      };
+      me.settings = await api("/api/settings", { method: "PUT", body });
+      $("#pumpLabel").textContent = me.settings.pumpName;
+      buildForms(); fillSettings();
+      showMsg(slot, "Settings saved ✓", true);
+    } catch (err) { showMsg(slot, err.message, false); }
+  });
+  $("#seedBtn").addEventListener("click", async (e) => {
+    if (!confirm("Add 3 weeks of sample data to this pump?")) return;
+    e.target.disabled = true; e.target.textContent = "Loading… (about 15 seconds)";
+    try { const r = await api("/api/demo-seed", { method: "POST" }); showMsg($("#seedMsg"), `Added ${r.shifts} shifts, ${r.dips} dips, ${r.receipts} tanker receipts and ${r.months} months of sales history ✓ Next: Enter data → upload the sample UPI statement, then open Business.`, true); }
+    catch (err) { showMsg($("#seedMsg"), err.message, false); }
+    finally { e.target.disabled = false; e.target.textContent = "Load demo data"; }
+  });
+
+  // ================================================================ UPI STATEMENT IMPORT (S3 → SQS → Lambda)
+  let importPoll = null;
+  async function loadImports() {
+    try {
+      const list = await api("/api/imports");
+      $("#importList").innerHTML = list.length ? `<div class="scroll"><table><tr><th class="l">File</th><th class="l">Status</th><th>Payments</th><th>Total</th><th class="l">Check</th></tr>
+        ${list.map((i) => `<tr><td class="l">${esc(i.file)}</td><td class="l"><span class="pill ${i.status === "done" ? "ok" : "flag"}">${esc(i.status)}</span></td>
+          <td>${i.rows ?? "—"}</td><td>${i.total !== undefined ? rupees(i.total) : "—"}</td>
+          <td class="l">${i.status === "failed" ? esc(i.error) : i.flagged ? `<b style="color:var(--bad)">${i.flagged} day(s) mismatch</b> · ${i.check.filter((c) => c.status === "flag").map((c) => `${esc(c.date)}: ${rupees(c.difference)}`).join(", ")}` : "matches shift entries ✓"}</td></tr>`).join("")}</table></div>` : '<p class="hint">No statements uploaded yet.</p>';
+      return list;
+    } catch (err) { $("#importList").innerHTML = `<div class="msg err">${esc(err.message)}</div>`; return []; }
+  }
+  $("#upiFile").addEventListener("change", async (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    const slot = $("#upiMsg");
+    try {
+      slot.innerHTML = '<div class="msg ok">1/3 Getting a secure upload link…</div>';
+      const u = await api("/api/upload-url", { method: "POST", body: { fileName: file.name } });
+      slot.innerHTML = '<div class="msg ok">2/3 Uploading directly to Amazon S3…</div>';
+      const r = await fetch(u.url, { method: "PUT", headers: { "content-type": u.contentType }, body: file });
+      if (!r.ok) throw new Error("Upload failed (" + r.status + ")");
+      slot.innerHTML = '<div class="msg ok">3/3 Uploaded. The import Lambda is processing it from the queue…</div>';
+      const name = u.key.split("/").pop();
+      clearInterval(importPoll); let tries = 0;
+      importPoll = setInterval(async () => {
+        const list = await loadImports();
+        const mine = list.find((i) => i.file === name);
+        if (mine || ++tries > 30) {
+          clearInterval(importPoll);
+          showMsg(slot, mine ? (mine.status === "done" ? `Imported ${mine.rows} payments (${rupees(mine.total)})${mine.flagged ? ` · ⚠ mismatch found, alert emailed` : " · all days match"}` : mine.error) : "Still processing; refresh in a minute.", mine?.status === "done");
+        }
+      }, 1500);
+    } catch (err) { showMsg(slot, err.message, false); }
+    finally { e.target.value = ""; }
+  });
+  $("#upiSample").addEventListener("click", async () => {
+    try {
+      const res = await fetch("/api/upi-sample", { headers: { authorization: "Bearer " + store.get("id") } });
+      if (!res.ok) throw new Error("Could not create the sample");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(await res.blob());
+      a.download = (res.headers.get("content-disposition") || "").match(/filename="([^"]+)"/)?.[1] || "upi_statement_sample.csv";
+      document.body.appendChild(a); a.click(); a.remove();
+    } catch (err) { showMsg($("#upiMsg"), err.message, false); }
+  });
+
+  // ================================================================ TURNOVER FORECAST (ML)
+  function forecastSection(f) {
+    if (!f.enoughData) return `<div class="card"><h2>Turnover forecast</h2><p class="hint">Needs at least 12 months of past sales (${f.needMonths} more). Add them below or load demo data.</p></div>`;
+    const tl = { 1: "Next month", 3: "Next 3 months", 6: "Next 6 months", 12: "Next 12 months" };
+    const cr = (v) => Math.abs(v) >= 1e7 ? "₹" + fmt(v / 1e7, 2) + " Cr" : "₹" + fmt(v / 1e5, 1) + " L";
+    return `<div class="card"><h2>Turnover &amp; profit forecast <small>machine learning · ${esc(f.models[0]?.chosen || "")}</small></h2>
+      <div class="tiles" style="margin-bottom:12px">${f.totals.map((t) => `<div class="tile"><div class="k">${tl[t.months]}</div><div class="v">${cr(t.revenue)}</div>
+        <div class="s">range ${cr(t.revenueLow)} – ${cr(t.revenueHigh)}</div><div class="s">net profit <b style="color:var(--ok)">${cr(t.netProfit)}</b> · ${fmt(t.litres / 1000)} KL</div></div>`).join("")}</div>
+      ${forecastChart(f)}
+      <div class="scroll" style="margin-top:12px"><table><tr><th class="l">Product</th><th class="l">Model used</th><th>Seasonal trend error</th><th>Seasonal naive error</th></tr>
+        ${f.models.map((m) => `<tr><td class="l">${esc(m.product)}</td><td class="l">${esc(m.chosen)}</td><td>${m.seasonalTrendMape ?? "—"}%</td><td>${m.seasonalNaiveMape ?? "—"}%</td></tr>`).join("")}</table></div>
+      <p class="hint">Errors = mean absolute % error when the last 6 months were predicted from earlier months only (back-test). Sales grew ${f.yoyGrowthPct ?? "—"}% in the last 12 months. Assumes ${esc(f.assumptions.toLowerCase())}</p></div>`;
+  }
+  function forecastChart(f) {
+    const W = 760, H = 240, pl = 56, pb = 28;
+    const rate = (h) => me.settings.products.reduce((a, p) => a + (h.litres?.[p.id] || 0) * p.rate, 0);
+    const hist = f.history.slice(-24).map((h) => ({ m: h.month, v: rate(h) }));
+    const fut = f.months.map((m) => ({ m: m.month, v: m.revenue, lo: m.low, hi: m.high }));
+    const all = [...hist, ...fut], n = all.length;
+    const max = Math.max(...fut.map((d) => d.hi), ...hist.map((d) => d.v)) * 1.05, min = Math.min(...fut.map((d) => d.lo), ...hist.map((d) => d.v)) * 0.9;
+    const x = (i) => pl + i * (W - pl - 10) / (n - 1), y = (v) => H - pb - (v - min) / (max - min) * (H - pb - 10);
+    const line = (pts) => pts.map((p, i) => `${i ? "L" : "M"}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join("");
+    const h0 = hist.length;
+    const band = line(fut.map((d, i) => [h0 + i, d.hi])) + fut.slice().reverse().map((d, i) => `L${x(h0 + fut.length - 1 - i).toFixed(1)},${y(d.lo).toFixed(1)}`).join("") + "Z";
+    const grid = [0, 0.5, 1].map((t) => { const v = min + (max - min) * t; return `<line x1="${pl}" x2="${W - 10}" y1="${y(v)}" y2="${y(v)}" stroke="#eceae4"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#66706c">${(v / 1e7).toFixed(2)} Cr</text>`; }).join("");
+    const ticks = all.map((d, i) => (i % 3 === 0 ? `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#66706c">${esc(d.m.slice(5))}/${esc(d.m.slice(2, 4))}</text>` : "")).join("");
+    return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Monthly turnover: actual history and 12-month forecast with range">${grid}${ticks}
+      <path d="${band}" fill="#e8772e" opacity=".15"/>
+      <path d="${line(hist.map((d, i) => [i, d.v]))}" fill="none" stroke="var(--brand)" stroke-width="2.5"/>
+      <path d="${line([[h0 - 1, hist[h0 - 1].v], ...fut.map((d, i) => [h0 + i, d.v])])}" fill="none" stroke="var(--brand-2)" stroke-width="2.5" stroke-dasharray="6 4"/></svg>
+      <div class="legend"><span><i style="background:var(--brand)"></i>Actual monthly turnover</span><span><i style="background:var(--brand-2)"></i>Forecast</span><span><i style="background:#f6d3bb"></i>80% range</span></div>`;
+  }
+  function monthsEditor(f) {
+    const ids = me.settings.products.map((p) => p.id);
+    const text = (f.history || []).map((h) => [h.month, ...ids.map((id) => h.litres?.[id] ?? 0)].join(", ")).join("\n");
+    return `<div class="card"><h2>Past monthly sales <small>from the pump's oil-company invoices or account books</small></h2>
+      <p class="hint">One line per month: <b>YYYY-MM, ${ids.map((i) => esc(i) + " litres").join(", ")}</b>. Paste straight from Excel. 12–24 months gives a good forecast.</p>
+      <textarea id="monthsText" style="min-height:160px;margin-top:8px">${esc(text)}</textarea>
+      <div class="btns" style="margin-top:10px"><button class="btn small" id="monthsSave" type="button">Save &amp; re-forecast</button>
+      <button class="btn small secondary" id="reportBtn" type="button">Generate monthly report (S3)</button></div><div id="monthsMsg"></div></div>`;
+  }
+  function wireBusinessExtras() {
+    $("#monthsSave")?.addEventListener("click", async () => {
+      const ids = me.settings.products.map((p) => p.id);
+      try {
+        const months = $("#monthsText").value.split(/\n/).map((l) => l.trim()).filter(Boolean).map((l) => {
+          const c = l.split(/[,\t;]+/).map((x) => x.trim().replace(/[^0-9.-]/g, (ch) => (ch === "-" ? "-" : "")));
+          const month = l.split(/[,\t;]+/)[0].trim();
+          return { month, litres: Object.fromEntries(ids.map((id, i) => [id, c[i + 1]])) };
+        });
+        const r = await api("/api/months", { method: "PUT", body: { months } });
+        showMsg($("#monthsMsg"), `Saved ${r.saved} months ✓`, true); loadBusiness();
+      } catch (err) { showMsg($("#monthsMsg"), err.message, false); }
+    });
+    $("#reportBtn")?.addEventListener("click", async (e) => {
+      e.target.disabled = true;
+      try { const r = await api("/api/monthly-report", { method: "POST" }); $("#monthsMsg").innerHTML = `<div class="msg ok">Report saved to S3 (${esc(r.key)}). <a href="${esc(r.url)}">Download CSV</a> · link valid 7 days</div>`; }
+      catch (err) { showMsg($("#monthsMsg"), err.message, false); }
+      finally { e.target.disabled = false; }
+    });
+  }
+
+  // ================================================================ OFFERS & MARKETING
+  const PLAYBOOK = [
+    ["Festival offers", "Plan 1–2 weeks before each festival (calendar above). Small, useful gifts: umbrella in monsoon, kite at Sankranti, sweets at Diwali."],
+    ["Truck & fleet tie-ups", "Free tea/breakfast for drivers on 100 L+, monthly credit accounts for transport companies, rest area and parking for trucks."],
+    ["Promote free services", "Free air, drinking water, clean toilets and first aid are mandatory anyway. Put up bright boards and keep them spotless; it becomes a reason to stop."],
+    ["Oil company loyalty", "Ask every customer to enrol in the oil company's loyalty program (e.g. XTRAREWARDS / PetroBonus). Points bring them back to your outlet."],
+    ["WhatsApp broadcast", "Collect numbers of regular customers (with consent) and send festival offers and new-rate updates on WhatsApp."],
+    ["Google Maps profile", "Claim the pump on Google Business Profile: correct timings, photos, UPI accepted, reply to reviews. Most highway customers search on Maps."],
+    ["Free check-ups", "Free tyre pressure, coolant and wiper fluid checks for cars spending ₹1,000+. Cheap for you, valued by customers."],
+    ["Measure every offer", "Use the performance table above. Stop offers that cost more than the extra profit, and repeat the ones that pay back."]
+  ];
+  async function loadOffers() {
+    try {
+      const r = await api("/api/offers");
+      const f = $("#offerForm");
+      f.elements.product.innerHTML = '<option value="ANY">Any fuel</option>' + me.settings.products.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+      if (!f.elements.startDate.value) { f.elements.startDate.value = me.today; f.elements.endDate.value = addDays(me.today, 7); }
+      $("#festList").innerHTML = r.festivals.length ? `<div class="scroll"><table><tr><th class="l">Festival</th><th class="l">Date</th><th>Days left</th><th class="l">Idea</th><th></th></tr>
+        ${r.festivals.map((fe, i) => { const planned = r.offers.some((o) => o.startDate <= fe.date && o.endDate >= fe.date);
+          return `<tr><td class="l"><b>${esc(fe.name)}</b>${fe.approx ? ' <span class="hint">(approx.)</span>' : ""}</td><td class="l">${esc(niceDate(fe.date))}</td><td>${fe.daysLeft}</td>
+          <td class="l">${esc(fe.ideas[0].reward)}</td><td>${planned ? '<span class="pill ok">Planned</span>' : `<button class="btn small secondary" data-idea="${i}" type="button">Use idea</button>`}</td></tr>`; }).join("")}</table></div>` : '<p class="hint">No festivals in the next 90 days.</p>';
+      $$("[data-idea]").forEach((b) => b.addEventListener("click", () => {
+        const fe = r.festivals[+b.dataset.idea], idea = fe.ideas[0];
+        Object.assign(f.elements.name, { value: idea.name }); f.elements.festival.value = fe.name;
+        f.elements.startDate.value = addDays(fe.date, -6) < me.today ? me.today : addDays(fe.date, -6); f.elements.endDate.value = fe.date;
+        f.elements.product.value = idea.product; f.elements.vehicle.value = idea.vehicle;
+        f.elements.minLitres.value = idea.minLitres ?? ""; f.elements.minAmount.value = idea.minAmount ?? "";
+        f.elements.reward.value = idea.reward; f.elements.rewardCost.value = idea.rewardCost; f.scrollIntoView({ behavior: "smooth" });
+      }));
+      $("#offerList").innerHTML = r.offers.length ? `<table><tr><th class="l">Offer</th><th class="l">Dates</th><th>Gifts given</th><th>Gift cost</th><th>Sales change</th><th>Extra profit</th><th>Net gain</th><th class="l">Verdict</th><th></th></tr>
+        ${r.offers.map((o) => { const p = o.report, running = o.startDate <= me.today && o.endDate >= me.today, future = o.startDate > me.today;
+          const verdict = future ? '<span class="pill incomplete">Upcoming</span>' : p.netGain === null ? '<span class="pill incomplete">No data</span>'
+            : p.netGain >= 0 ? `<span class="pill ok">Pays back ${p.roi !== null ? "(" + fmt(p.roi * 100, 0) + "% ROI)" : ""}</span>`
+            : `<span class="pill flag">Loss ${rupees(-p.netGain)}</span><br><span class="hint">needs +${fmt(p.breakEvenExtraLitres)} L to break even; try a cheaper gift</span>`;
+          return `<tr><td class="l"><b>${esc(o.name)}</b>${running ? ' <span class="pill ok">Live</span>' : ""}<br><span class="hint">${esc(o.label)}</span></td>
+            <td class="l" style="white-space:nowrap">${esc(niceDate(o.startDate))} →<br>${esc(niceDate(o.endDate))}</td><td>${fmt(p.redemptions)}${p.stockLeft !== null ? `<br><span class="hint">${fmt(p.stockLeft)} left</span>` : ""}</td>
+            <td>${rupees(p.giveawayCost)}</td><td class="${p.upliftPct < 0 ? "neg" : ""}">${p.upliftPct !== null && !future ? (p.upliftPct >= 0 ? "+" : "") + fmt(p.upliftPct, 1) + "%" : "—"}</td>
+            <td>${p.extraGrossProfit !== null && !future ? rupees(p.extraGrossProfit) : "—"}</td><td class="${p.netGain < 0 ? "neg" : ""}">${p.netGain !== null && !future ? rupees(p.netGain) : "—"}</td>
+            <td class="l">${verdict}</td><td><button class="btn small secondary" data-deloffer="OFFER#${esc(o.startDate)}#${esc(o.id)}" type="button">Delete</button></td></tr>`; }).join("")}</table>` : '<p class="hint">No offers yet. Pick a festival idea above.</p>';
+      $$("[data-deloffer]").forEach((b) => b.addEventListener("click", async () => {
+        if (!confirm("Delete this offer?")) return;
+        await api(`/api/offers?sk=${encodeURIComponent(b.dataset.deloffer)}`, { method: "DELETE" }); loadOffers();
+      }));
+      $("#playbook").innerHTML = PLAYBOOK.map(([t, d]) => `<div class="tile"><div class="k" style="color:var(--ink);font-weight:700">${esc(t)}</div><div class="s" style="font-size:13px;margin-top:4px">${esc(d)}</div></div>`).join("");
+    } catch (err) { $("#offerList").innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
+  }
+  $("#offerForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target, slot = $(".msg-slot", f);
+    try { await api("/api/offers", { method: "POST", body: formObj(f) }); showMsg(slot, "Offer saved ✓ Staff will see it in the shift closing.", true); f.reset(); loadOffers(); }
+    catch (err) { showMsg(slot, err.message, false); }
+  });
+
+  // gift counts in the shift closing form
+  async function loadShiftOffers() {
+    const box = $("#shiftOffers"); if (!box) return;
+    try {
+      const date = $("#shiftForm [name=date]").value;
+      const r = await api(`/api/offers?date=${date}`);
+      box.innerHTML = r.active.length ? `<p class="hint" style="margin-top:12px"><b>Running offers:</b> how many gifts were given this shift?</p><div class="grid">${r.active.map((o) =>
+        `<div><label>${esc(o.name)} <span class="hint">(${esc(o.label)})</span></label><input data-offer="${esc(o.id)}" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></div>`).join("")}</div>` : "";
+    } catch { box.innerHTML = ""; }
+  }
+  $("#shiftForm [name=date]").addEventListener("change", loadShiftOffers);
+
+  // ================================================================ PHOTO → TEXTRACT → FORM
+  function shrinkImage(file, max = 2000) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob((b) => (b ? resolve(b) : reject(new Error("could not read the photo"))), "image/jpeg", 0.85);
+      };
+      img.onerror = () => reject(new Error("could not open the photo"));
+      img.src = URL.createObjectURL(file);
+    });
+  }
+  $("#scanFile").addEventListener("change", async (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    const slot = $("#scanMsg"), f = $("#shiftForm");
+    try {
+      slot.innerHTML = '<div class="msg ok">Uploading photo to S3…</div>';
+      const blob = await shrinkImage(file);
+      const u = await api("/api/ocr-url", { method: "POST", body: { contentType: "image/jpeg" } });
+      const put = await fetch(u.url, { method: "PUT", headers: { "content-type": u.contentType }, body: blob });
+      if (!put.ok) throw new Error("Photo upload failed (" + put.status + ")");
+      slot.innerHTML = '<div class="msg ok">Amazon Textract is reading the handwriting…</div>';
+      const r = await api("/api/ocr", { method: "POST", body: { key: u.key } });
+      $$(".ocrfill").forEach((x) => x.classList.remove("ocrfill"));
+      const set = (el, v) => { if (el && v !== undefined && v !== null) { el.value = v; el.classList.add("ocrfill"); } };
+      for (const rd of r.readings) {
+        const row = $(`#nozzleRows [data-nozzle="${rd.nozzleId}"]`);
+        if (!row) continue;
+        set($("[data-f=open]", row), rd.open); set($("[data-f=close]", row), rd.close); set($("[data-f=testing]", row), rd.testing);
+      }
+      for (const k of ["cash", "upi", "card", "credit"]) set(f.elements[k], r.payments[k]);
+      if (r.attendant) set(f.elements.attendant, r.attendant);
+      showMsg(slot, `Filled ${r.readings.length} nozzle(s)${Object.keys(r.payments).length ? " and " + Object.keys(r.payments).length + " payment totals" : ""} from the photo (lowest confidence ${r.minConfidence}%). Check the yellow boxes, then Save.`, true);
+    } catch (err) { showMsg(slot, err.message, false); }
+    finally { e.target.value = ""; }
+  });
+
+  // ================================================================ IoT TANK SENSORS (live)
+  let iotPoll = null;
+  const ago = (ts) => { const s = Math.round((Date.now() - Date.parse(ts)) / 1000); return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`; };
+  function spark(points, cap) {
+    if (!points || points.length < 2) return "";
+    const W = 220, H = 40, ys = points.map((p) => p.litres), max = Math.max(...ys), min = Math.min(...ys), span = Math.max(1, max - min);
+    const d = ys.map((v, i) => `${i ? "L" : "M"}${(i * W / (ys.length - 1)).toFixed(1)},${(H - 4 - (v - min) / span * (H - 8)).toFixed(1)}`).join("");
+    return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-label="Fuel level trend today"><path d="${d}" fill="none" stroke="var(--brand)" stroke-width="2"/></svg>`;
+  }
+  async function loadSensors() {
+    const el = $("#iotBody"); if (!el || !me || me.role !== "owner") return;
+    try {
+      const r = await api("/api/sensors");
+      if (!r.latest.length) {
+        el.innerHTML = `<div class="card"><h2>Live tank sensors <small>AWS IoT Core · MQTT</small></h2><p class="hint">No sensor data yet. Start the simulated tank gauge in a second terminal:<br><code>npm run sensor -- --local http://localhost:3000</code> (offline) or <code>npm run sensor -- --pump pump1</code> (AWS).</p></div>`;
+        return;
+      }
+      el.innerHTML = `<div class="card"><h2>Live tank sensors <small>AWS IoT Core · MQTT · updates every 5 s</small></h2>
+        ${r.latest.sort((a, b) => a.tankId.localeCompare(b.tankId)).map((s) => {
+          const tk = r.tanks.find((t) => t.id === s.tankId) || { capacity: 1 };
+          const fresh = Date.now() - Date.parse(s.ts) < 30e3, water = s.waterMm > 20;
+          return `<div class="tank"><div class="row"><span><span class="dot ${fresh ? "on" : ""}"></span> <b>${esc(s.tankId)}</b> ${esc(productName(s.product))}</span>
+            <span>${fmt(s.litres)} / ${fmt(tk.capacity)} L (${fmt(s.pct, 1)}%) · ${s.temperatureC ?? "—"}°C · <b style="color:${water ? "var(--bad)" : "inherit"}">water ${s.waterMm ?? "—"} mm${water ? " ⚠" : ""}</b> · ${esc(ago(s.ts))}</span></div>
+            <div class="bar"><i style="width:${Math.min(100, s.pct)}%;background:${s.pct < me.settings.lowStockPct ? "var(--bad)" : productColor(s.product)}"></i></div>
+            <div style="margin-top:6px">${spark(r.history[s.tankId], tk.capacity)}</div></div>`;
+        }).join("")}
+        <p class="hint">Alerts are emailed instantly when a tank drops below ${me.settings.lowStockPct}% or water rises above 20 mm (fuel contamination risk).</p></div>`;
+    } catch (err) { el.innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
+  }
+
+  const MODE_COLORS = { UPI: "#2c4f8a", CASH: "#2f7d4f", CARD: "#e8772e", FLEET: "#7a6fb0" };
+  // ================================================================ BUSINESS & PROFIT
+  async function loadBusiness() {
+    const el = $("#bizBody");
+    try {
+      const [b, f] = await Promise.all([api("/api/business"), api("/api/forecast")]);
+      const m = 30 / b.days, pm = (v) => rupees(v * m);
+      const row = (label, v, cls = "", pct = true) => `<tr class="${cls}"><td class="l">${label}</td><td>${rupees(v)}</td><td>${pm(v)}</td><td>${pct && b.revenue ? fmt(100 * v / b.revenue, 2) + "%" : ""}</td></tr>`;
+      const pay = b.payment.byMode, payTotal = Object.values(pay).reduce((a, c) => a + c, 0) || 1;
+      el.innerHTML = forecastSection(f) + `
+        <h2 style="margin:24px 0 12px;font-size:20px">Last 30 days</h2>
+        <div class="tiles">
+          <div class="tile"><div class="k">Revenue / month</div><div class="v">${pm(b.revenue)}</div><div class="s">${fmt(b.litresPerDay)} L/day</div></div>
+          <div class="tile"><div class="k">Gross profit / month</div><div class="v">${pm(b.grossProfit)}</div><div class="s">gross margin ${fmt(b.grossMarginPct, 2)}%</div></div>
+          <div class="tile"><div class="k">Operating profit / month</div><div class="v" style="color:${b.operatingProfit < 0 ? "var(--bad)" : "var(--ok)"}">${pm(b.operatingProfit)}</div><div class="s">EBITDA margin ${fmt(b.operatingMarginPct, 2)}%</div></div>
+          <div class="tile"><div class="k">Break-even volume</div><div class="v">${fmt(b.breakEvenLitresPerDay)} L/day</div><div class="s">safety margin ${fmt(b.safetyMarginPct, 0)}%</div></div>
+        </div>
+        <div class="card"><h2>Profit & Loss statement <small>${esc(b.from)} to ${esc(b.to)} · ${b.days} trading days</small></h2><div class="scroll"><table class="pnl">
+          <tr><th class="l"></th><th>This period</th><th>Per month</th><th>% of revenue</th></tr>
+          ${row("Revenue (fuel sales)", b.revenue)}
+          ${row("Cost of goods sold (fuel bought from oil company)", b.cogs, "sub")}
+          ${row("<b>Gross profit</b> (dealer commission)", b.grossProfit, "total")}
+          ${row("Staff salaries", b.opex.salaries, "sub")}${row("Electricity", b.opex.electricity, "sub")}${row("Maintenance & calibration", b.opex.maintenance, "sub")}${row("Other (rent, insurance, misc.)", b.opex.other, "sub")}
+          ${row("Payment fees (UPI ₹5 > ₹2,000, card MDR)", b.opex.paymentFees, "sub")}
+          ${row("<b>Operating profit (EBITDA)</b>", b.operatingProfit, "total")}
+        </table></div>
+        <p class="hint">Gross profit = litres × dealer commission (₹${me.settings.products.map((p) => `${fmt(p.margin ?? 0, 2)}/L ${esc(p.id)}`).join(", ")}). Edit commission and expenses in Settings.</p></div>
+        <div class="card"><h2>Product economics</h2><div class="scroll"><table>
+          <tr><th class="l">Product</th><th>Litres</th><th>Retail ₹/L</th><th>Commission ₹/L</th><th>Revenue</th><th>Gross profit</th><th>Gross margin</th></tr>
+          ${b.products.map((p) => `<tr><td class="l">${esc(p.name)}</td><td>${fmt(p.litres)}</td><td>${fmt(p.rate, 2)}</td><td>${fmt(p.margin, 2)}</td><td>${rupees(p.revenue)}</td><td>${rupees(p.grossProfit)}</td><td>${fmt(100 * p.grossProfit / (p.revenue || 1), 2)}%</td></tr>`).join("")}
+        </table></div></div>
+        <div class="card"><h2>Payments & fees</h2>
+          <div class="mixbar">${Object.entries(pay).map(([k, v]) => `<i style="width:${100 * v / payTotal}%;background:${MODE_COLORS[k]}"></i>`).join("")}</div>
+          <div class="legend">${Object.entries(pay).map(([k, v]) => `<span><i style="background:${MODE_COLORS[k]}"></i>${k} ${fmt(100 * v / payTotal, 0)}%</span>`).join("")}</div>
+          <p class="hint" style="margin-top:10px">Payment fees ${rupees(b.payment.mdr)} (${fmt(100 * b.payment.mdr / (b.grossProfit || 1), 1)}% of gross profit). ${b.payment.fromStatementDays ? `UPI fees are exact for ${b.payment.fromStatementDays} day(s) with an uploaded statement (${fmt(b.payment.upiOver2000)} payments above ₹2,000); other days are estimated.` : "Upload UPI statements to make UPI fees exact."}</p></div>
+        <div class="card"><h2>Leakage found by FuelCloud</h2><div class="tiles" style="margin:0">
+          <div class="tile"><div class="k">Fuel missing</div><div class="v">${fmt(b.leakage.fuelLossLitres)} L</div><div class="s">worth ${rupees(b.leakage.fuelLossValue)} at cost</div></div>
+          <div class="tile"><div class="k">Cash shortages</div><div class="v">${rupees(b.leakage.cashShort)}</div><div class="s">across shifts</div></div>
+          <div class="tile"><div class="k">Total leakage</div><div class="v" style="color:var(--bad)">${rupees(b.leakage.total)}</div><div class="s">${fmt(b.leakage.pctOfGrossProfit, 1)}% of gross profit</div></div>
+        </div></div>
+        <div class="roi"><h2 style="margin:0 0 6px">Return on investment for the pump owner</h2>
+          <div class="big">${b.fuelcloud.roi !== null ? fmt(b.fuelcloud.roi, 1) + "×" : "—"}</div>
+          <p style="margin:4px 0 0">FuelCloud costs ${rupees(b.fuelcloud.subscription)} for this period (₹${fmt(me.settings.subscriptionPerMonth ?? 999)}/month) and surfaced ${rupees(b.leakage.total)} of losses. Recovering even 10% of leakage pays for it ${b.fuelcloud.roi ? fmt(b.fuelcloud.roi / 10, 1) + " times" : ""}.</p></div>` + monthsEditor(f);
+      wireBusinessExtras();
+    } catch (err) { el.innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
+  }
+
+  applyLang();
+  if (store.get("id")) start().catch(logout);
+})();
+</script>
+</body>
+</html>
